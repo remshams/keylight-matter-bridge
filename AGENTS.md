@@ -36,6 +36,7 @@ to add or supersede a record. `architecture.html` is generated from
 
 ## Running the bridge
 
+- [Deploy the bridge](docs/deployment.md) describes the server and `deploy/deploy.sh`.
 - The settings are environment variables, see `src/config.rs`.
 - The bridge logs its pairing code while it is not paired. Pairing is possible for 15
   minutes after a start, so restart the bridge to pair later or to pair it again after

@@ -1,0 +1,4 @@
+[env]
+# Property tests use the same inputs in every run, so a failure is always reproducible.
+PROPTEST_RNG_SEED = "20261223"
+PROPTEST_DISABLE_FAILURE_PERSISTENCE = "1"

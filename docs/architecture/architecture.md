@@ -1,10 +1,9 @@
 # keylight-matter-bridge architecture
 
-keylight-matter-bridge is a Matter bridge that will expose Elgato Key Lights to Apple
+keylight-matter-bridge is a Matter bridge that exposes Elgato Key Lights to Apple
 Home, built in Rust on rs-matter ([ADR 0002](adr/0002-build-the-bridge-in-rust-with-rs-matter.md))
-and run as a systemd service ([ADR 0006](adr/0006-run-as-a-systemd-service.md)).
-The project is a scaffold: the binary only prints its name and version. Code is
-organized by feature with a small DDD subset
+and meant to run as a systemd service ([ADR 0006](adr/0006-run-as-a-systemd-service.md)).
+Code is organized by feature with a small DDD subset
 ([ADR 0005](adr/0005-organize-code-by-feature.md)).
 
 ## Domain language
@@ -16,6 +15,9 @@ organized by feature with a small DDD subset
 - **Color temperature**: in mireds, the unit both the light (143 to 344) and
   Matter use.
 - **Discovery**: finding lights on the network through mDNS (`_elg._tcp`).
+- **Known light**: a light the bridge has seen before. It keeps its place in Home
+  while it is switched off.
+- **Reachable**: the light answers its HTTP API.
 - **Pairing**: commissioning the bridge into Apple Home.
 
 ## Context
@@ -29,52 +31,115 @@ flowchart TD
     hub["Apple home hub<br>Matter controller"]:::external
     bridge["keylight-matter-bridge<br>Exposes Key Lights to Apple Home"]:::system
     lights["Elgato Key Lights<br>HTTP API, port 9123"]:::external
-    storage[("Pairing storage<br>local files")]:::store
+    avahi["Avahi daemon<br>mDNS on the server"]:::external
+    storage[("Storage folder<br>pairing data, known lights")]:::store
     user -->|controls lights| hub
     hub -->|Matter over IPv6, finds the bridge via mDNS| bridge
-    bridge -->|finds lights via mDNS, reads and sets their state over HTTP| lights
-    bridge -->|keeps pairing data| storage
+    bridge -->|reads and sets their state over HTTP| lights
+    bridge -->|asks for lights with avahi-browse| avahi
+    lights -->|announce themselves via mDNS| avahi
+    bridge -->|keeps pairing data and known lights| storage
 ```
 
-The diagram shows the surroundings the bridge is built for. None of these
-connections exist in the code yet.
+The light owns its state ([ADR 0008](adr/0008-the-light-owns-its-state.md)). The bridge
+owns the pairing data and the list of known lights
+([ADR 0009](adr/0009-remember-lights-and-restart-for-new-ones.md)).
+
+## Processes
+
+```mermaid
+---
+title: One process, one thread for Matter and one per light
+---
+flowchart TD
+    subgraph bridge ["keylight-matter-bridge process"]
+        matter["Main thread<br>serves Matter"]:::process
+        worker["One thread per light<br>talks HTTP to it"]:::process
+        scanner["Discovery thread<br>scans every 30 s"]:::process
+        matter -->|passes changes on, gets news from the light| worker
+        scanner -->|new address of a light| worker
+        scanner -->|new light: start again| matter
+    end
+```
+
+Home's requests never wait for a light. When a new light turns up, the process
+replaces itself, because rs-matter fixes its list of devices at the start.
 
 ## Modules and dependencies
 
-Arrows show permitted dependencies. There is one module so far.
+Arrows show permitted dependencies.
 
 ```mermaid
 ---
 title: Modules of the keylight-matter-bridge binary
 ---
 flowchart TD
-    main["main<br>src/main.rs<br>Entry point, prints name and version"]:::module
+    main["main<br>src/main.rs<br>Starts and connects the features"]:::module
+    config["config<br>src/config.rs<br>Settings from the environment"]:::module
+    bridge["bridge<br>src/bridge<br>Matter devices, pairing"]:::module
+    discovery["discovery<br>src/discovery<br>Finds and remembers lights"]:::module
+    api["light_api<br>src/light_api<br>HTTP API of a light"]:::module
+    sync["sync<br>src/sync<br>Keeps Home and light the same"]:::module
+    light["light<br>src/light<br>Shared language: state, id"]:::module
+    main --> config
+    main --> bridge
+    main --> discovery
+    main --> api
+    main --> sync
+    main --> light
+    bridge --> sync
+    bridge --> light
+    discovery --> light
+    api --> light
+    sync --> light
 ```
 
-Features join as module folders next to `main`, following
-[ADR 0005](adr/0005-organize-code-by-feature.md): features depend on shared
-modules, never on each other, and only `main` wires them together. Rust module
-privacy hides each feature's files; reviews check that features don't import
+`light` and `sync` are shared modules. `bridge`, `discovery` and `light_api` are
+features: they never import each other, and only `main` connects them, following
+[ADR 0005](adr/0005-organize-code-by-feature.md). `sync` doesn't know the HTTP API.
+It defines the `Connection` trait, and `main` implements it for the HTTP client. Rust
+module privacy hides each feature's files; reviews check that features don't import
 each other.
 
 ## Runtime flow
 
 ```mermaid
 ---
-title: Starting the scaffold binary
+title: A change made in Home and a change made at the light
 ---
 sequenceDiagram
-    actor Operator
-    participant Main as main
-    Operator->>Main: run keylight-matter-bridge
-    Main-->>Operator: name and version, exit 0
+    participant Home as Apple Home
+    participant Bridge as bridge
+    participant Sync as sync
+    participant Light as Key Light
+    Home->>Bridge: switch off (Matter)
+    Bridge->>Sync: power off
+    Note over Sync: waits 20 ms for more changes
+    Sync->>Light: PUT /elgato/lights
+    alt the light doesn't answer twice in a row
+        Sync-->>Bridge: unreachable, change dropped
+        Bridge-->>Home: light is unreachable (Matter report)
+    end
+    loop every 3 s
+        Sync->>Light: GET /elgato/lights
+        Light-->>Sync: state
+        opt the state differs from what Home shows
+            Sync-->>Bridge: what changed
+            Bridge-->>Home: new state (Matter report)
+        end
+    end
 ```
+
+Levels are translated to percent in `bridge`. Home may ask for up to 370 mireds, the
+light gets at most 344
+([ADR 0010](adr/0010-advertise-370-mireds-for-adaptive-lighting.md)).
 
 ## Tests and quality gates
 
-`tests/cli.rs` runs the compiled binary as a black box. Unit tests will sit next
-to the code they test. Every change passes rustfmt, Clippy, the tests,
-cargo-machete, coverage with a CRAP threshold and mutation testing on the
+Unit and property tests sit next to the code they test. `tests/bridge.rs` runs the
+compiled bridge between fake lights and a Matter controller, all in Rust
+([ADR 0007](adr/0007-write-all-tests-in-rust.md)). Every change passes rustfmt, Clippy,
+the tests, cargo-machete, coverage with a CRAP threshold and mutation testing on the
 changed code ([ADR 0004](adr/0004-quality-gates.md)); CI runs the same gates.
 
 ## Decisions

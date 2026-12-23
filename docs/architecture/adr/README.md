@@ -36,7 +36,8 @@ existing module belong in commits and code review.
 | [0004](0004-quality-gates.md) | Gate changes with Rust tooling, mutants and CRAP | Accepted |
 | [0005](0005-organize-code-by-feature.md) | Organize code by feature with a small DDD subset | Accepted |
 | [0006](0006-run-as-a-systemd-service.md) | Run as a systemd service | Accepted |
-| [0007](0007-write-all-tests-in-rust.md) | Write all tests in Rust | Proposed |
-| [0008](0008-the-light-owns-its-state.md) | The light owns its state | Proposed |
-| [0009](0009-remember-lights-and-restart-for-new-ones.md) | Remember lights and restart for new ones | Proposed |
-| [0010](0010-advertise-370-mireds-for-adaptive-lighting.md) | Advertise 370 mireds for Adaptive Lighting | Proposed |
+| [0007](0007-write-all-tests-in-rust.md) | Write all tests in Rust | Accepted |
+| [0008](0008-the-light-owns-its-state.md) | The light owns its state | Accepted |
+| [0009](0009-remember-lights-and-restart-for-new-ones.md) | Remember lights and restart for new ones | Accepted |
+| [0010](0010-advertise-370-mireds-for-adaptive-lighting.md) | Advertise 370 mireds for Adaptive Lighting | Accepted |
+| [0011](0011-build-on-the-server-in-a-container.md) | Build on the server in a container | Accepted |

@@ -2,7 +2,8 @@
 
 keylight-matter-bridge is a Matter bridge that exposes Elgato Key Lights to Apple
 Home, built in Rust on rs-matter ([ADR 0002](adr/0002-build-the-bridge-in-rust-with-rs-matter.md))
-and meant to run as a systemd service ([ADR 0006](adr/0006-run-as-a-systemd-service.md)).
+and run as a systemd service ([ADR 0006](adr/0006-run-as-a-systemd-service.md)).
+[deployment.md](../deployment.md) explains how it gets onto the server.
 Code is organized by feature with a small DDD subset
 ([ADR 0005](adr/0005-organize-code-by-feature.md)).
 

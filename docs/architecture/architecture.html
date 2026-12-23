@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="architecture-docs">
+<meta name="architecture-docs-source" content="sha256:fca853c6a412cd0c832f3398c58a65a617b4d33da27a860522b23e83b501efe8">
+<title>keylight-matter-bridge architecture</title>
+<style>
+/*
+ * Shared look for every generated architecture page.
+ * Diagrams are drawing sheets: a framed canvas with a title block that
+ * names the view and carries the legend. The system in scope is the only
+ * element that gets a strong color.
+ */
+:root {
+	--paper: #f3f4f1;
+	--sheet: #fbfbf9;
+	--ink: #1e2326;
+	--muted: #5d666b;
+	--rule: #c9ced0;
+	--rule-strong: #8e979b;
+	--highlight: #f2c230;
+	--error: #b3261e;
+	--code-bg: #e6e9e5;
+
+	--d-ink: var(--ink);
+	--d-muted: var(--muted);
+	--d-line: #4c565b;
+	--d-paper: var(--sheet);
+	--d-node: #ffffff;
+	--d-node-stroke: #4c565b;
+	--d-system: var(--highlight);
+	--d-system-ink: #1e2326;
+	--d-person: #e3e7e4;
+	--d-group: #eceeea;
+	--d-external: var(--sheet);
+	--d-store: #ffffff;
+	--d-error: var(--error);
+	--d-error-tint: #f7e4e2;
+	--d-cluster: #eef0ec;
+	--d-cluster-stroke: #b3bbbe;
+	--d-label-bg: var(--sheet);
+
+	--font-heading:
+		"DIN Alternate", "DIN Next", Bahnschrift, "Barlow Semi Condensed",
+		"Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", sans-serif;
+	--font-body:
+		Seravek, "Avenir Next", "Segoe UI", Ubuntu, "Noto Sans", "Liberation Sans",
+		sans-serif;
+	--font-code:
+		ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono",
+		"Liberation Mono", Menlo, Consolas, monospace;
+	--font-diagram: Arial, "Liberation Sans", Helvetica, sans-serif;
+
+	--measure: 70ch;
+	--wide: 1180px;
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--paper: #171a1c;
+		--sheet: #1d2124;
+		--ink: #e4e7e5;
+		--muted: #9aa3a7;
+		--rule: #33393c;
+		--rule-strong: #5b6569;
+		--highlight: #e0b53a;
+		--error: #f0857c;
+		--code-bg: #262b2e;
+
+		--d-line: #aab2b6;
+		--d-node: #23282b;
+		--d-node-stroke: #8e979b;
+		--d-system-ink: #171a1c;
+		--d-person: #2c3235;
+		--d-group: #2a3033;
+		--d-store: #23282b;
+		--d-error-tint: #3a2321;
+		--d-cluster: #212629;
+		--d-cluster-stroke: #475055;
+		color-scheme: dark;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--paper);
+	color: var(--ink);
+	font: 17px / 1.6 var(--font-body);
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+}
+
+a {
+	color: inherit;
+	text-decoration-color: var(--rule-strong);
+	text-underline-offset: 0.18em;
+}
+
+a:hover {
+	text-decoration-color: currentColor;
+}
+
+:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.skip {
+	position: absolute;
+	left: -999px;
+}
+
+.skip:focus {
+	left: 1rem;
+	top: 1rem;
+	background: var(--sheet);
+	padding: 0.4rem 0.8rem;
+}
+
+/* Layout: a section list on the left, prose in a reading measure. */
+.page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	max-width: var(--wide);
+	margin: 0 auto;
+	padding: 3rem 1.25rem 4rem;
+	gap: 0 3rem;
+}
+
+@media (min-width: 1100px) {
+	.page {
+		grid-template-columns: 13rem minmax(0, 1fr);
+		grid-template-areas:
+			"head head"
+			"toc main"
+			"toc foot";
+	}
+	.masthead {
+		grid-area: head;
+	}
+	.toc {
+		grid-area: toc;
+	}
+	main {
+		grid-area: main;
+	}
+	.colophon {
+		grid-area: foot;
+	}
+	.toc ol {
+		position: sticky;
+		top: 2rem;
+	}
+	/* Wide diagrams may use the free space right of the text column. */
+	.sheet {
+		--main-left: calc(max(0px, (100vw - var(--wide)) / 2) + 1.25rem + 16rem);
+		width: max(
+			100%,
+			min(
+				calc(var(--natural-width, 0px) + 3.2rem),
+				calc(100vw - var(--main-left) - 1.5rem)
+			)
+		);
+	}
+}
+
+.masthead {
+	padding-bottom: 2rem;
+	margin-bottom: 2.5rem;
+	border-bottom: 2px solid var(--ink);
+}
+
+h1,
+h2,
+h3,
+h4 {
+	font-family: var(--font-heading);
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: 0;
+}
+
+h1 {
+	margin: 0 0 1.5rem;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 0.6em;
+}
+
+h1 .project {
+	font-size: clamp(2.6rem, 7vw, 4.6rem);
+	line-height: 1;
+}
+
+h1 .doc-kind {
+	font-size: clamp(1.3rem, 2.6vw, 1.8rem);
+	font-weight: 400;
+	color: var(--muted);
+}
+
+.overview {
+	max-width: var(--measure);
+	font-size: 1.08rem;
+}
+
+.overview p:first-child {
+	margin-top: 0;
+}
+
+.toc ol {
+	list-style: none;
+	margin: 0 0 2.5rem;
+	padding: 0;
+	font-family: var(--font-heading);
+	font-size: 0.98rem;
+	line-height: 1.35;
+}
+
+.toc li + li {
+	margin-top: 0.45rem;
+}
+
+.toc a {
+	text-decoration: none;
+	color: var(--muted);
+}
+
+.toc a:hover {
+	color: var(--ink);
+}
+
+main section {
+	margin-bottom: 3.5rem;
+}
+
+main section > :where(p, ul, ol, h3, h4, blockquote, pre, dl) {
+	max-width: var(--measure);
+}
+
+h2 {
+	font-size: 1.9rem;
+	margin: 0 0 1rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--rule);
+}
+
+h3 {
+	font-size: 1.3rem;
+	margin: 2rem 0 0.6rem;
+}
+
+h4 {
+	font-size: 1.08rem;
+	margin: 1.5rem 0 0.4rem;
+}
+
+code {
+	font-family: var(--font-code);
+	font-size: 0.86em;
+	background: var(--code-bg);
+	padding: 0.08em 0.3em;
+	border-radius: 3px;
+	overflow-wrap: anywhere;
+}
+
+pre {
+	background: var(--code-bg);
+	padding: 0.9rem 1rem;
+	overflow-x: auto;
+	border-radius: 4px;
+	line-height: 1.45;
+}
+
+pre code {
+	background: none;
+	padding: 0;
+	font-size: 0.84rem;
+	overflow-wrap: normal;
+}
+
+.table-wrap {
+	overflow-x: auto;
+	margin: 1rem 0 1.5rem;
+}
+
+table {
+	border-collapse: collapse;
+	font-size: 0.92rem;
+	min-width: min(100%, var(--measure));
+}
+
+th,
+td {
+	text-align: left;
+	vertical-align: top;
+	padding: 0.45rem 0.9rem 0.45rem 0;
+	border-bottom: 1px solid var(--rule);
+}
+
+th {
+	font-family: var(--font-heading);
+	font-weight: 600;
+	border-bottom: 1.5px solid var(--ink);
+}
+
+blockquote {
+	margin: 1rem 0;
+	padding-left: 1rem;
+	border-left: 3px solid var(--rule-strong);
+	color: var(--muted);
+}
+
+/* Drawing sheet: canvas plus title block. */
+.sheet {
+	margin: 1.75rem 0 2.25rem;
+	background: var(--sheet);
+	border: 1.5px solid var(--ink);
+	outline: 1px solid var(--rule);
+	outline-offset: 4px;
+}
+
+.sheet-canvas {
+	padding: 1.5rem;
+	overflow-x: auto;
+	font-family: var(--font-diagram);
+}
+
+.sheet-canvas svg {
+	display: block;
+	margin: 0 auto;
+	height: auto;
+	/* Wide diagrams scroll instead of shrinking below a readable size. */
+	min-width: calc(var(--natural-width, 0px) * 0.8);
+}
+
+.title-block {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	border-top: 1.5px solid var(--ink);
+	font-size: 0.86rem;
+}
+
+@media (min-width: 720px) {
+	.title-block {
+		grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+	}
+	.title-cell {
+		border-left: 1.5px solid var(--ink);
+	}
+}
+
+.legend {
+	list-style: none;
+	margin: 0;
+	padding: 0.7rem 1rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 1.4rem;
+	align-content: center;
+	color: var(--muted);
+}
+
+.legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.title-cell {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	padding: 0.7rem 1rem;
+	border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 720px) {
+	.title-cell {
+		border-top: 0;
+	}
+}
+
+.view-name {
+	font-family: var(--font-heading);
+	color: var(--muted);
+	padding-left: 0.5rem;
+	border-left: 4px solid var(--highlight);
+}
+
+.diagram-title {
+	font-family: var(--font-heading);
+	font-size: 1.12rem;
+	font-weight: 600;
+	color: var(--ink);
+	line-height: 1.25;
+}
+
+.size-toggle {
+	align-self: flex-start;
+	margin-top: 0.4rem;
+	font: inherit;
+	font-size: 0.82rem;
+	color: var(--ink);
+	background: transparent;
+	border: 1px solid var(--rule-strong);
+	border-radius: 3px;
+	padding: 0.15rem 0.55rem;
+	cursor: pointer;
+}
+
+.size-toggle:hover {
+	border-color: var(--ink);
+}
+
+/* Legend swatches use the same variables as the diagrams. */
+.swatch {
+	width: 32px;
+	height: 18px;
+	flex: none;
+	overflow: visible;
+}
+
+.swatch rect,
+.swatch path,
+.swatch ellipse {
+	stroke-width: 1.3;
+	fill: var(--d-node);
+	stroke: var(--d-node-stroke);
+}
+
+.sw-person rect {
+	fill: var(--d-person);
+}
+.sw-system rect {
+	fill: var(--d-system);
+	stroke: var(--d-ink);
+	stroke-width: 2;
+}
+.sw-process rect {
+	stroke: var(--d-ink);
+	stroke-width: 2;
+}
+.sw-group rect {
+	fill: var(--d-group);
+}
+.sw-external rect {
+	fill: var(--d-external);
+	stroke: var(--d-muted);
+	stroke-dasharray: 4 3;
+}
+.sw-store path,
+.sw-store ellipse {
+	fill: var(--d-store);
+}
+.sw-error rect {
+	fill: var(--d-error-tint);
+	stroke: var(--d-error);
+}
+
+.sw-edge .sw-line {
+	fill: none;
+	stroke: var(--d-line);
+	stroke-width: 1.6;
+}
+.sw-edge .sw-head {
+	fill: var(--d-line);
+	stroke: none;
+}
+.sw-edge-dashed .sw-line {
+	stroke-dasharray: 4 3;
+}
+.sw-edge-failure .sw-cross {
+	stroke: var(--d-line);
+	fill: none;
+	stroke-width: 1.6;
+}
+.sw-edge-error .sw-line,
+.sw-edge-error .sw-cross {
+	stroke: var(--d-error);
+	fill: none;
+	stroke-width: 1.8;
+}
+
+.colophon {
+	margin-top: 2rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--rule);
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+@media (max-width: 1099px) {
+	.toc ol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1.2rem;
+	}
+	.toc li + li {
+		margin-top: 0;
+	}
+}
+
+@media print {
+	:root {
+		--paper: #ffffff;
+		--sheet: #ffffff;
+		color-scheme: light;
+	}
+	html {
+		font-size: 11pt;
+	}
+	.toc,
+	.size-toggle,
+	.skip {
+		display: none;
+	}
+	.page {
+		display: block;
+		padding: 0;
+		max-width: none;
+	}
+	.sheet {
+		break-inside: avoid;
+		outline: none;
+	}
+	h2,
+	h3 {
+		break-after: avoid;
+	}
+	a {
+		text-decoration: none;
+	}
+}
+
+</style>
+</head>
+<body>
+<!-- Generated from architecture.md. Edit the Markdown and rebuild; changes made here are overwritten. -->
+<a class="skip" href="#content">Skip to content</a>
+<div class="page">
+<header class="masthead">
+<h1><span class="project">keylight-matter-bridge</span> <span class="doc-kind">architecture</span></h1>
+<div class="overview"><p>keylight-matter-bridge is a Matter bridge that will expose Elgato Key Lights to Apple
+Home, built in Rust on rs-matter (<a href="adr/0002-build-the-bridge-in-rust-with-rs-matter.md">ADR 0002</a>)
+and run as a systemd service (<a href="adr/0006-run-as-a-systemd-service.md">ADR 0006</a>).
+The project is a scaffold: the binary only prints its name and version. Code is
+organized by feature with a small DDD subset
+(<a href="adr/0005-organize-code-by-feature.md">ADR 0005</a>).</p>
+</div>
+</header>
+<nav class="toc" aria-label="Sections"><ol><li><a href="#domain-language">Domain language</a></li><li><a href="#context">Context</a></li><li><a href="#modules-and-dependencies">Modules and dependencies</a></li><li><a href="#runtime-flow">Runtime flow</a></li><li><a href="#tests-and-quality-gates">Tests and quality gates</a></li><li><a href="#decisions">Decisions</a></li></ol></nav>
+<main id="content">
+<section id="domain-language">
+<h2>Domain language</h2>
+<ul>
+<li><strong>Light</strong>: one Elgato Key Light on the network, reached through its HTTP API.</li>
+<li><strong>Bridge</strong>: this program, a Matter node with one bridged device per light.</li>
+<li><strong>Brightness</strong>: the light&#39;s brightness in percent. Matter calls it <strong>level</strong>
+(1 to 254).</li>
+<li><strong>Color temperature</strong>: in mireds, the unit both the light (143 to 344) and
+Matter use.</li>
+<li><strong>Discovery</strong>: finding lights on the network through mDNS (<code>_elg._tcp</code>).</li>
+<li><strong>Pairing</strong>: commissioning the bridge into Apple Home.</li>
+</ul>
+
+</section>
+<section id="context" data-view="context-view">
+<h2>Context</h2>
+<figure class="sheet" id="diagram-1" style="--natural-width: 382px">
+<div class="sheet-canvas" data-natural-width="382"><svg role="img" aria-label="keylight-matter-bridge and its surroundings" id="diagram-svg-1" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="flowchart" style="max-width: 382.461px; background-color: transparent;" viewBox="4 4 382.4609375 665.3031005859375" role="graphics-document document" aria-roledescription="flowchart-v2"><style>#diagram-svg-1{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:14px;fill:var(--d-ink);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#diagram-svg-1 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#diagram-svg-1 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#diagram-svg-1 .error-icon{fill:var(--d-cluster);}#diagram-svg-1 .error-text{fill:#54fff0;stroke:#54fff0;}#diagram-svg-1 .edge-thickness-normal{stroke-width:1px;}#diagram-svg-1 .edge-thickness-thick{stroke-width:3.5px;}#diagram-svg-1 .edge-pattern-solid{stroke-dasharray:0;}#diagram-svg-1 .edge-thickness-invisible{stroke-width:0;fill:none;}#diagram-svg-1 .edge-pattern-dashed{stroke-dasharray:3;}#diagram-svg-1 .edge-pattern-dotted{stroke-dasharray:2;}#diagram-svg-1 .marker{fill:var(--d-line);stroke:var(--d-line);}#diagram-svg-1 .marker.cross{stroke:var(--d-line);}#diagram-svg-1 svg{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:14px;}#diagram-svg-1 p{margin:0;}#diagram-svg-1 .label{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;color:var(--d-ink);}#diagram-svg-1 .cluster-label text{fill:var(--d-ink);}#diagram-svg-1 .cluster-label span{color:var(--d-ink);}#diagram-svg-1 .cluster-label span p{background-color:transparent;}#diagram-svg-1 .label text,#diagram-svg-1 span{fill:var(--d-ink);color:var(--d-ink);}#diagram-svg-1 .node rect,#diagram-svg-1 .node circle,#diagram-svg-1 .node ellipse,#diagram-svg-1 .node polygon,#diagram-svg-1 .node path{fill:var(--d-node);stroke:var(--d-node-stroke);stroke-width:1px;}#diagram-svg-1 .rough-node .label text,#diagram-svg-1 .node .label text,#diagram-svg-1 .image-shape .label,#diagram-svg-1 .icon-shape .label{text-anchor:middle;}#diagram-svg-1 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#diagram-svg-1 .rough-node .label,#diagram-svg-1 .node .label,#diagram-svg-1 .image-shape .label,#diagram-svg-1 .icon-shape .label{text-align:center;}#diagram-svg-1 .node.clickable{cursor:pointer;}#diagram-svg-1 .root .anchor path{fill:var(--d-line)!important;stroke-width:0;stroke:var(--d-line);}#diagram-svg-1 .arrowheadPath{fill:#54fffb;}#diagram-svg-1 .edgePaths .path{stroke:var(--d-line);stroke-width:1px;}#diagram-svg-1 .flowchart-link{stroke:var(--d-line);fill:none;}#diagram-svg-1 .edgeLabel{background-color:var(--d-label-bg);text-align:center;}#diagram-svg-1 .edgeLabel p{background-color:var(--d-label-bg);}#diagram-svg-1 .edgeLabel rect{opacity:0.5;background-color:var(--d-label-bg);fill:var(--d-label-bg);}#diagram-svg-1 .labelBkg{background-color:color-mix(in srgb, var(--d-label-bg) 50%, transparent);}#diagram-svg-1 .cluster rect{fill:var(--d-cluster);stroke:var(--d-cluster-stroke);stroke-width:1px;}#diagram-svg-1 .cluster text{fill:var(--d-ink);}#diagram-svg-1 .cluster span{color:var(--d-ink);}#diagram-svg-1 .node .collapsed-indicator{fill:var(--d-cluster-stroke);stroke:none;opacity:0.6;}#diagram-svg-1 .node .collapsed-separator{stroke:var(--d-cluster-stroke);stroke-width:0.75px;}#diagram-svg-1 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:12px;background:var(--d-cluster);border:1px solid hsl(354.7368421053, 60%, 23.5294117647%);border-radius:2px;pointer-events:none;z-index:100;}#diagram-svg-1 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:var(--d-ink);}#diagram-svg-1 rect.text{fill:none;stroke-width:0;}#diagram-svg-1 .icon-shape,#diagram-svg-1 .image-shape{background-color:var(--d-label-bg);text-align:center;}#diagram-svg-1 .icon-shape p,#diagram-svg-1 .image-shape p{background-color:var(--d-label-bg);padding:2px;}#diagram-svg-1 .icon-shape .label rect,#diagram-svg-1 .image-shape .label rect{opacity:0.5;background-color:var(--d-label-bg);fill:var(--d-label-bg);}#diagram-svg-1 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#diagram-svg-1 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#diagram-svg-1 .node .neo-node{stroke:var(--d-node-stroke);}#diagram-svg-1 [data-look="neo"].node rect,#diagram-svg-1 [data-look="neo"].cluster rect,#diagram-svg-1 [data-look="neo"].node polygon{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-1 [data-look="neo"].swimlane.cluster rect{filter:none;}#diagram-svg-1 [data-look="neo"].node path{stroke:var(--d-node-stroke);stroke-width:1px;}#diagram-svg-1 [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-1 [data-look="neo"].node .neo-line path{stroke:var(--d-node-stroke);filter:none;}#diagram-svg-1 [data-look="neo"].node circle{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-1 [data-look="neo"].node circle .state-start{fill:#000000;}#diagram-svg-1 [data-look="neo"].icon-shape .icon{fill:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-1 [data-look="neo"].icon-shape .icon-neo path{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-1 .label b,#diagram-svg-1 .nodeLabel b{font-weight:700;}#diagram-svg-1 .nodeLabel .path{font-size:12px;opacity:0.8;}#diagram-svg-1 .edgeLabel{font-size:13px;}#diagram-svg-1 :root{--mermaid-font-family:Arial,"Liberation Sans",Helvetica,sans-serif;}#diagram-svg-1 .person&gt;*{fill:var(--d-person)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-1 .person span{fill:var(--d-person)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-1 .person tspan{fill:var(--d-ink)!important;}#diagram-svg-1 .system&gt;*{fill:var(--d-system)!important;stroke:var(--d-ink)!important;color:var(--d-system-ink)!important;stroke-width:2px!important;}#diagram-svg-1 .system span{fill:var(--d-system)!important;stroke:var(--d-ink)!important;color:var(--d-system-ink)!important;stroke-width:2px!important;}#diagram-svg-1 .system tspan{fill:var(--d-system-ink)!important;}#diagram-svg-1 .process&gt;*{fill:var(--d-node)!important;stroke:var(--d-ink)!important;color:var(--d-ink)!important;stroke-width:2px!important;}#diagram-svg-1 .process span{fill:var(--d-node)!important;stroke:var(--d-ink)!important;color:var(--d-ink)!important;stroke-width:2px!important;}#diagram-svg-1 .process tspan{fill:var(--d-ink)!important;}#diagram-svg-1 .group&gt;*{fill:var(--d-group)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;stroke-width:1.5px!important;}#diagram-svg-1 .group span{fill:var(--d-group)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;stroke-width:1.5px!important;}#diagram-svg-1 .group tspan{fill:var(--d-ink)!important;}#diagram-svg-1 .module&gt;*{fill:var(--d-node)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-1 .module span{fill:var(--d-node)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-1 .module tspan{fill:var(--d-ink)!important;}#diagram-svg-1 .external&gt;*{fill:var(--d-external)!important;stroke:var(--d-muted)!important;color:var(--d-ink)!important;stroke-dasharray:6,4!important;}#diagram-svg-1 .external span{fill:var(--d-external)!important;stroke:var(--d-muted)!important;color:var(--d-ink)!important;stroke-dasharray:6,4!important;}#diagram-svg-1 .external tspan{fill:var(--d-ink)!important;}#diagram-svg-1 .store&gt;*{fill:var(--d-store)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-1 .store span{fill:var(--d-store)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-1 .store tspan{fill:var(--d-ink)!important;}#diagram-svg-1 .error&gt;*{fill:var(--d-error-tint)!important;stroke:var(--d-error)!important;color:var(--d-error)!important;}#diagram-svg-1 .error span{fill:var(--d-error-tint)!important;stroke:var(--d-error)!important;color:var(--d-error)!important;}#diagram-svg-1 .error tspan{fill:var(--d-error)!important;}</style><g><marker id="diagram-svg-1_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-pointEnd-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="11.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="14" orient="auto"><path d="M 0 0 L 11.5 7 L 0 14 z" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-pointStart-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="1" refY="7" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="14" orient="auto"><polygon points="0,7 11.5,14 11.5,0" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-circleEnd-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refY="5" refX="12.25" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-circleStart-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-2" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-1_flowchart-v2-crossEnd-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="17.7" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5;"/></marker><marker id="diagram-svg-1_flowchart-v2-crossStart-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="-3.5" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edges edgePaths"><path d="M211.73046875000003,68L211.73046875000003,163.5" id="diagram-svg-1-L_user_hub_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_user_hub_0" data-points="W3sieCI6MjExLjczMDQ2ODc1MDAwMDAzLCJ5Ijo2OH0seyJ4IjoyMTEuNzMwNDY4NzUwMDAwMDMsInkiOjE2Ny41fV0=" data-look="classic" marker-end="url(#diagram-svg-1_flowchart-v2-pointEnd)"/><path d="M211.73046875000003,237.5L211.73046875000003,352.5" id="diagram-svg-1-L_hub_bridge_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_hub_bridge_0" data-points="W3sieCI6MjExLjczMDQ2ODc1MDAwMDAzLCJ5IjoyMzcuNX0seyJ4IjoyMTEuNzMwNDY4NzUwMDAwMDMsInkiOjM1Ni41fV0=" data-look="classic" marker-end="url(#diagram-svg-1_flowchart-v2-pointEnd)"/><path d="M172.39713541666666,447.5L172.39713541666666,460.4289321881345Q172.39713541666666,467.5 165.32606760480118,467.5L119.07106781186548,467.5Q112,467.5 112,474.5710678118655L112,562.5" id="diagram-svg-1-L_bridge_lights_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_bridge_lights_0" data-points="W3sieCI6MTcyLjM5NzEzNTQxNjY2NjY2LCJ5Ijo0NDcuNX0seyJ4IjoxNzIuMzk3MTM1NDE2NjY2NjYsInkiOjQ2Ny41fSx7IngiOjExMiwieSI6NDY3LjV9LHsieCI6MTEyLCJ5Ijo1NjYuNX1d" data-look="classic" marker-end="url(#diagram-svg-1_flowchart-v2-pointEnd)"/><path d="M251.06380208333334,447.5L251.06380208333334,460.4289321881345Q251.06380208333334,467.5 258.1348698951988,467.5L304.3898696881345,467.5Q311.4609375,467.5 311.4609375,474.5710678118655L311.4609375,562.5" id="diagram-svg-1-L_bridge_storage_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_bridge_storage_0" data-points="W3sieCI6MjUxLjA2MzgwMjA4MzMzMzM0LCJ5Ijo0NDcuNX0seyJ4IjoyNTEuMDYzODAyMDgzMzMzMzQsInkiOjQ2Ny41fSx7IngiOjMxMS40NjA5Mzc1LCJ5Ijo0NjcuNX0seyJ4IjozMTEuNDYwOTM3NSwieSI6NTY2LjV9XQ==" data-look="classic" marker-end="url(#diagram-svg-1_flowchart-v2-pointEnd)"/></g><g class="edgeLabels"><g class="edgeLabel" transform="translate(211.47265625000003, 117.75)"><g class="label" data-id="L_user_hub_0" transform="translate(-39.7421875, -9.75)"><foreignObject width="79.484375" height="19.5"><div xmlns="http://www.w3.org/1999/xhtml" class="labelBkg" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="edgeLabel"><p>controls lights</p></span></div></foreignObject></g></g><g class="edgeLabel" transform="translate(211.73046875, 297)"><g class="label" data-id="L_hub_bridge_0" transform="translate(-100, -19.5)"><foreignObject width="200" height="39"><div xmlns="http://www.w3.org/1999/xhtml" class="labelBkg" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;"><span class="edgeLabel"><p>Matter over IPv6, finds the bridge via mDNS</p></span></div></foreignObject></g></g><g class="edgeLabel" transform="translate(112, 507)"><g class="label" data-id="L_bridge_lights_0" transform="translate(-100, -19.5)"><foreignObject width="200" height="39"><div xmlns="http://www.w3.org/1999/xhtml" class="labelBkg" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;"><span class="edgeLabel"><p>finds lights via mDNS, reads and sets their state over HTTP</p></span></div></foreignObject></g></g><g class="edgeLabel" transform="translate(311.0859375, 507)"><g class="label" data-id="L_bridge_storage_0" transform="translate(-53.125, -9.75)"><foreignObject width="106.25" height="19.5"><div xmlns="http://www.w3.org/1999/xhtml" class="labelBkg" style="display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;"><span class="edgeLabel"><p>keeps pairing data</p></span></div></foreignObject></g></g></g><g class="nodes"><g class="node default person" id="diagram-svg-1-flowchart-user-0" data-look="classic" transform="translate(211.73046875, 40)"><g class="basic label-container outer-path"><path d="M-48.50149752120102 -28 C-16.645485718228095 -28, 15.210526084744828 -28, 48.50149752120102 -28 C48.50149752120102 -28, 48.50149752120102 -28, 48.50149752120102 -28 C49.059395641126955 -27.982109293176787, 49.617293761052885 -27.964218586353578, 50.29546368066097 -27.942470997009416 C50.89173088555878 -27.884949816869156, 51.487998090456585 -27.827428636728897, 52.08205804836718 -27.77012038705089 C52.668730017551894 -27.675271812782178, 53.255401986736615 -27.580423238513465, 53.853939124839435 -27.483656395749833 C54.32287126411517 -27.376625695028334, 54.79180340339091 -27.269594994306832, 55.603825870667215 -27.084256165092825 C56.2790821884101 -26.88384363447948, 56.954338506152986 -26.68343110386613, 57.324527625862395 -26.57356091629872 C57.83453588322844 -26.385873163123367, 58.34454414059448 -26.198185409948014, 59.00897365782349 -25.95366920568861 C59.47656615910985 -25.746679876007864, 59.94415866039621 -25.539690546327115, 60.65024221649264 -25.227128301267737 C61.26339811248915 -24.907245263071456, 61.876554008485655 -24.58736222487517, 62.24158897731127 -24.396923715454907 C62.80559614418255 -24.055019256423517, 63.369603311053844 -23.71311479739213, 63.77647475509637 -23.46646693697154 C64.07293407532924 -23.259669748694225, 64.36939339556211 -23.05287256041691, 65.24859237495507 -22.439581412302786 C65.70106066308306 -22.078749993207538, 66.15352895121104 -21.71791857411229, 66.65189258981908 -21.320486834335767 C67.10495475921311 -20.909027759460223, 67.55801692860715 -20.497568684584678, 67.98060893809864 -20.113781802736373 C68.37182271019151 -19.70982146380246, 68.76303648228438 -19.305861124868546, 69.22928143930984 -18.824424927316876 C69.68238487771109 -18.292183846254762, 70.13548831611232 -17.759942765192648, 70.39277903030586 -17.45771445204454 C70.70406211863161 -17.04062347216076, 71.01534520695736 -16.623532492276983, 71.46632064991577 -16.019266483420758 C71.75384939815794 -15.577545113841156, 72.0413781464001 -15.135823744261556, 72.44549488535071 -14.514991912694704 C72.72107703883387 -14.025667893466332, 72.99665919231703 -13.53634387423796, 73.32627809964502 -12.951072126743387 C73.53839008521092 -12.510617050246344, 73.75050207077683 -12.0701619737493, 74.10505096564376 -11.333933607427033 C74.32224306700807 -10.797464917933574, 74.53943516837238 -10.260996228440117, 74.77861333859431 -9.670221523796627 C74.97393795834618 -9.08193488985585, 75.16926257809807 -8.49364825591507, 75.34419740622752 -7.966772425668916 C75.5033695391739 -7.359780097105528, 75.6625416721203 -6.75278776854214, 75.79947906229208 -6.230586150776806 C75.86913318207803 -5.8729269670793585, 75.93878730186398 -5.515267783381911, 76.14258745680561 -4.468797060934628 C76.20633426216759 -3.9743894267777575, 76.27008106752955 -3.4799817926208862, 76.37211268377857 -2.6886447254150942 C76.40095654826179 -2.2393782537405005, 76.42980041274502 -1.7901117820659072, 76.48711157482028 -0.8974441720063446 C76.48711157482028 -0.4023630005122349, 76.48711157482028 0.09271817098187485, 76.48711157482028 0.8974441720063379 C76.46309017671084 1.2715968372843274, 76.43906877860141 1.6457495025623168, 76.37211268377857 2.688644725415075 C76.32276252034046 3.0713948477490254, 76.27341235690234 3.454144970082976, 76.14258745680561 4.468797060934609 C76.02712221513634 5.061686673318849, 75.91165697346707 5.6545762857030875, 75.79947906229208 6.2305861507768 C75.67165316936176 6.718041680612524, 75.54382727643146 7.205497210448249, 75.34419740622752 7.966772425668898 C75.16478943313533 8.507120655843982, 74.98538146004311 9.047468886019066, 74.77861333859431 9.670221523796608 C74.61627966696247 10.071188831235299, 74.45394599533061 10.472156138673991, 74.10505096564377 11.333933607427026 C73.88069399438339 11.799815658719364, 73.65633702312302 12.265697710011702, 73.32627809964502 12.95107212674338 C72.97410369086278 13.576393451062149, 72.62192928208053 14.201714775380918, 72.44549488535071 14.514991912694699 C72.24027649905254 14.830262462901365, 72.03505811275438 15.145533013108032, 71.46632064991579 16.01926648342074 C71.1934862953478 16.384839662820816, 70.9206519407798 16.750412842220896, 70.39277903030586 17.457714452044534 C70.0815610054277 17.8232888528737, 69.77034298054954 18.188863253702863, 69.22928143930986 18.824424927316862 C68.8175120616996 19.24961061659408, 68.40574268408935 19.674796305871293, 67.98060893809864 20.113781802736366 C67.59220969089242 20.466515722568108, 67.20381044368621 20.81924964239985, 66.65189258981911 21.32048683433575 C66.31194184770358 21.591588504703708, 65.97199110558805 21.862690175071666, 65.24859237495507 22.439581412302783 C64.93949704003214 22.655192937423628, 64.63040170510921 22.87080446254447, 63.776474755096395 23.466466936971532 C63.29394489586012 23.758979373300768, 62.81141503662384 24.05149180963, 62.241588977311274 24.396923715454903 C61.89727893580338 24.576550043568464, 61.55296889429549 24.756176371682024, 60.65024221649265 25.227128301267733 C60.220023046225 25.417573565946967, 59.78980387595736 25.608018830626204, 59.0089736578235 25.953669205688605 C58.353023495283885 26.19506492904002, 57.69707333274427 26.436460652391432, 57.324527625862416 26.573560916298717 C56.946018081232154 26.685900562307836, 56.567508536601885 26.798240208316955, 55.60382587066725 27.084256165092818 C54.9516564323421 27.233109583587225, 54.299486994016945 27.38196300208163, 53.85393912483945 27.48365639574983 C53.1584038134003 27.59610515094641, 52.46286850196115 27.708553906142992, 52.0820580483672 27.770120387050888 C51.70500357877677 27.80649437825793, 51.327949109186335 27.842868369464977, 50.29546368066098 27.942470997009416 C49.74748979706938 27.96004345288974, 49.199515913477775 27.977615908770062, 48.501497521201024 28 C48.501497521201024 28, 48.50149752120102 28, 48.50149752120102 28 C22.141834491804968 28, -4.217828537591082 28, -48.50149752120101 28 C-49.020826688537355 27.983346124416425, -49.5401558558737 27.96669224883285, -50.295463680660966 27.942470997009416 C-50.65659164673282 27.907633416442387, -51.01771961280467 27.87279583587536, -52.08205804836719 27.770120387050888 C-52.67949141948503 27.673531992773544, -53.27692479060288 27.576943598496204, -53.85393912483944 27.48365639574983 C-54.32605785546428 27.375898376347347, -54.79817658608912 27.26814035694487, -55.603825870667215 27.084256165092825 C-56.09503977896693 26.938466455543892, -56.58625368726665 26.792676745994957, -57.32452762586238 26.573560916298728 C-57.6870139166754 26.440162610492997, -58.04950020748841 26.30676430468727, -59.008973657823496 25.95366920568861 C-59.528424805391445 25.72372359163109, -60.047875952959394 25.493777977573572, -60.65024221649264 25.22712830126774 C-61.126600854612434 24.978612304882915, -61.602959492732225 24.73009630849809, -62.24158897731127 24.39692371545491 C-62.7832941533235 24.068538854343323, -63.324999329335746 23.740153993231736, -63.77647475509636 23.46646693697155 C-64.12834798190536 23.22101540629608, -64.48022120871437 22.975563875620605, -65.24859237495507 22.43958141230279 C-65.60755126666172 22.15332124846402, -65.96651015836835 21.86706108462525, -66.65189258981908 21.32048683433577 C-67.13824302690001 20.878796235506286, -67.62459346398094 20.437105636676804, -67.98060893809863 20.113781802736383 C-68.26603358644141 19.81905741952303, -68.55145823478418 19.524333036309674, -69.22928143930986 18.82442492731687 C-69.56666489766948 18.428115119465026, -69.90404835602911 18.031805311613184, -70.39277903030585 17.457714452044545 C-70.64907955080514 17.114295104033243, -70.90538007130445 16.770875756021944, -71.46632064991577 16.01926648342076 C-71.85235798178618 15.426209476129666, -72.23839531365658 14.83315246883857, -72.4454948853507 14.514991912694716 C-72.79383352703987 13.896481381263248, -73.14217216872902 13.277970849831782, -73.32627809964501 12.95107212674339 C-73.51021189240303 12.569129670528636, -73.69414568516108 12.18718721431388, -74.10505096564376 11.333933607427037 C-74.30648959188818 10.836376306052431, -74.5079282181326 10.338819004677827, -74.77861333859431 9.67022152379663 C-74.94224535876339 9.177387950269233, -75.10587737893248 8.684554376741836, -75.34419740622752 7.966772425668909 C-75.46876818673174 7.4917300502885515, -75.59333896723595 7.016687674908194, -75.79947906229208 6.23058615077681 C-75.88287719212155 5.802354380303408, -75.96627532195103 5.374122609830005, -76.14258745680561 4.468797060934632 C-76.208842282714 3.9549377146844344, -76.27509710862239 3.441078368434237, -76.37211268377857 2.6886447254151102 C-76.39640552313129 2.310264143669514, -76.420698362484 1.9318835619239185, -76.48711157482028 0.8974441720063482 C-76.48711157482028 0.39610504615179154, -76.48711157482028 -0.1052340797027651, -76.48711157482028 -0.8974441720063345 C-76.4469738966744 -1.522620907679123, -76.40683621852851 -2.1477976433519115, -76.37211268377857 -2.688644725415072 C-76.30196330887888 -3.2327094245761705, -76.23181393397918 -3.776774123737269, -76.14258745680561 -4.468797060934619 C-76.06326310873845 -4.876110823052581, -75.9839387606713 -5.283424585170543, -75.79947906229208 -6.230586150776797 C-75.68102288432203 -6.682310896608851, -75.562566706352 -7.134035642440907, -75.34419740622752 -7.9667724256688945 C-75.19362228064088 -8.420280713047617, -75.04304715505424 -8.873789000426342, -74.77861333859431 -9.670221523796595 C-74.61556949978728 -10.072942957888143, -74.45252566098026 -10.475664391979691, -74.10505096564377 -11.333933607427022 C-73.87182499205105 -11.81823233182872, -73.63859901845834 -12.302531056230414, -73.32627809964502 -12.951072126743378 C-73.07186416094358 -13.402809837112658, -72.81745022224213 -13.854547547481936, -72.44549488535071 -14.514991912694708 C-72.07358288808038 -15.086348612856652, -71.70167089081005 -15.657705313018596, -71.46632064991579 -16.01926648342075 C-71.16580457620428 -16.421930644616637, -70.86528850249279 -16.824594805812524, -70.39277903030586 -17.457714452044534 C-70.0258773993174 -17.888697985097824, -69.65897576832892 -18.31968151815111, -69.22928143930986 -18.824424927316862 C-68.7668802164701 -19.30189215374534, -68.30447899363034 -19.779359380173815, -67.98060893809865 -20.11378180273636 C-67.5829604937501 -20.474915598692423, -67.18531204940155 -20.836049394648487, -66.65189258981911 -21.320486834335746 C-66.19445676058302 -21.685279735272886, -65.73702093134693 -22.05007263621003, -65.24859237495508 -22.43958141230278 C-64.7724676447019 -22.771705413020012, -64.29634291444873 -23.103829413737248, -63.776474755096395 -23.46646693697153 C-63.453493014655024 -23.662260366078474, -63.13051127421366 -23.85805379518542, -62.24158897731128 -24.3969237154549 C-61.815156715987 -24.619393153044875, -61.38872445466273 -24.841862590634854, -60.65024221649265 -25.227128301267733 C-60.021656142439774 -25.50538470990756, -59.39307006838689 -25.783641118547386, -59.0089736578235 -25.953669205688602 C-58.41062327478106 -26.17386767773853, -57.81227289173862 -26.394066149788458, -57.324527625862416 -26.573560916298717 C-56.721512824387574 -26.752532544087163, -56.11849802291274 -26.931504171875613, -55.60382587066725 -27.084256165092814 C-55.062865494036586 -27.2077268409624, -54.52190511740592 -27.33119751683199, -53.85393912483946 -27.483656395749826 C-53.27699715888299 -27.576931898553898, -52.70005519292653 -27.67020740135797, -52.0820580483672 -27.770120387050888 C-51.47705847466301 -27.82848396830769, -50.87205890095882 -27.886847549564493, -50.29546368066098 -27.942470997009416 C-49.635224602294436 -27.963643579175226, -48.974985523927884 -27.984816161341037, -48.501497521201024 -28 C-48.501497521201024 -28, -48.50149752120102 -28, -48.50149752120102 -28" stroke="none" stroke-width="0" style="fill:var(--d-person)" style="fill:var(--d-person) !important;stroke:var(--d-node-stroke) !important"/><path d="M-48.50149752120102 -28 C-28.782397645431093 -28, -9.063297769661169 -28, 48.50149752120102 -28 M-48.50149752120102 -28 C-15.202661279965362 -28, 18.096174961270293 -28, 48.50149752120102 -28 M48.50149752120102 -28 C48.50149752120102 -28, 48.50149752120102 -28, 48.50149752120102 -28 M48.50149752120102 -28 C48.50149752120102 -28, 48.50149752120102 -28, 48.50149752120102 -28 M48.50149752120102 -28 C48.97299876731425 -27.98487987275865, 49.44450001342748 -27.969759745517297, 50.29546368066097 -27.942470997009416 M48.50149752120102 -28 C49.15356608644928 -27.979089430286955, 49.805634651697545 -27.958178860573906, 50.29546368066097 -27.942470997009416 M50.29546368066097 -27.942470997009416 C50.67949281580468 -27.90542416820471, 51.063521950948385 -27.868377339400006, 52.08205804836718 -27.77012038705089 M50.29546368066097 -27.942470997009416 C50.7052066400403 -27.902943586506098, 51.114949599419624 -27.86341617600278, 52.08205804836718 -27.77012038705089 M52.08205804836718 -27.77012038705089 C52.71577519577279 -27.66766591320823, 53.349492343178404 -27.56521143936557, 53.853939124839435 -27.483656395749833 M52.08205804836718 -27.77012038705089 C52.789354286251005 -27.65577021647408, 53.49665052413483 -27.541420045897272, 53.853939124839435 -27.483656395749833 M53.853939124839435 -27.483656395749833 C54.41777185699812 -27.354965253987043, 54.98160458915682 -27.22627411222425, 55.603825870667215 -27.084256165092825 M53.853939124839435 -27.483656395749833 C54.44102832417678 -27.349657117116145, 55.02811752351412 -27.215657838482457, 55.603825870667215 -27.084256165092825 M55.603825870667215 -27.084256165092825 C56.00963288459806 -26.963814773482632, 56.415439898528916 -26.84337338187244, 57.324527625862395 -26.57356091629872 M55.603825870667215 -27.084256165092825 C56.06046167687588 -26.94872905474035, 56.51709748308454 -26.81320194438788, 57.324527625862395 -26.57356091629872 M57.324527625862395 -26.57356091629872 C57.7134406796281 -26.43043731744008, 58.10235373339381 -26.28731371858144, 59.00897365782349 -25.95366920568861 M57.324527625862395 -26.57356091629872 C57.80328695614235 -26.39737305715296, 58.28204628642231 -26.221185198007202, 59.00897365782349 -25.95366920568861 M59.00897365782349 -25.95366920568861 C59.565525001995596 -25.70730043513266, 60.122076346167695 -25.460931664576712, 60.65024221649264 -25.227128301267737 M59.00897365782349 -25.95366920568861 C59.442459512264215 -25.761777876828695, 59.87594536670494 -25.569886547968782, 60.65024221649264 -25.227128301267737 M60.65024221649264 -25.227128301267737 C60.9689460139613 -25.060860734267862, 61.28764981142996 -24.89459316726799, 62.24158897731127 -24.396923715454907 M60.65024221649264 -25.227128301267737 C61.0849735681696 -25.000329233556588, 61.51970491984656 -24.773530165845436, 62.24158897731127 -24.396923715454907 M62.24158897731127 -24.396923715454907 C62.81678623736222 -24.048235756177714, 63.391983497413186 -23.69954779690052, 63.77647475509637 -23.46646693697154 M62.24158897731127 -24.396923715454907 C62.63262285427403 -24.159876681269942, 63.023656731236805 -23.92282964708498, 63.77647475509637 -23.46646693697154 M63.77647475509637 -23.46646693697154 C64.2469511541212 -23.138282967606877, 64.71742755314605 -22.810098998242214, 65.24859237495507 -22.439581412302786 M63.77647475509637 -23.46646693697154 C64.1513424937121 -23.204975430276072, 64.52621023232781 -22.943483923580608, 65.24859237495507 -22.439581412302786 M65.24859237495507 -22.439581412302786 C65.68007019546357 -22.09548933255427, 66.11154801597209 -21.751397252805752, 66.65189258981908 -21.320486834335767 M65.24859237495507 -22.439581412302786 C65.5684982171551 -22.184465016200246, 65.88840405935514 -21.929348620097702, 66.65189258981908 -21.320486834335767 M66.65189258981908 -21.320486834335767 C67.05448142298287 -20.954866307973237, 67.45707025614666 -20.589245781610707, 67.98060893809864 -20.113781802736373 M66.65189258981908 -21.320486834335767 C67.07324754049328 -20.93782341657454, 67.49460249116748 -20.555159998813313, 67.98060893809864 -20.113781802736373 M67.98060893809864 -20.113781802736373 C68.43255866208341 -19.64710660695969, 68.88450838606818 -19.180431411183005, 69.22928143930984 -18.824424927316876 M67.98060893809864 -20.113781802736373 C68.37558252505544 -19.705939146268907, 68.77055611201224 -19.298096489801445, 69.22928143930984 -18.824424927316876 M69.22928143930984 -18.824424927316876 C69.48156655335235 -18.52807647693289, 69.73385166739486 -18.2317280265489, 70.39277903030586 -17.45771445204454 M69.22928143930984 -18.824424927316876 C69.6880979317073 -18.28547296794882, 70.14691442410476 -17.74652100858076, 70.39277903030586 -17.45771445204454 M70.39277903030586 -17.45771445204454 C70.7470263700839 -16.983055289338523, 71.10127370986194 -16.508396126632505, 71.46632064991577 -16.019266483420758 M70.39277903030586 -17.45771445204454 C70.76373682970224 -16.96066479580415, 71.1346946290986 -16.463615139563757, 71.46632064991577 -16.019266483420758 M71.46632064991577 -16.019266483420758 C71.80216238857875 -15.503323386700348, 72.13800412724173 -14.98738028997994, 72.44549488535071 -14.514991912694704 M71.46632064991577 -16.019266483420758 C71.75235901235176 -15.57983474666406, 72.03839737478776 -15.140403009907363, 72.44549488535071 -14.514991912694704 M72.44549488535071 -14.514991912694704 C72.65768992981482 -14.138218124170436, 72.86988497427895 -13.761444335646168, 73.32627809964502 -12.951072126743387 M72.44549488535071 -14.514991912694704 C72.70419685319906 -14.055640372365072, 72.96289882104742 -13.59628883203544, 73.32627809964502 -12.951072126743387 M73.32627809964502 -12.951072126743387 C73.56697894307207 -12.451251675194104, 73.80767978649912 -11.951431223644823, 74.10505096564376 -11.333933607427033 M73.32627809964502 -12.951072126743387 C73.56732318046315 -12.450536858886048, 73.80836826128126 -11.95000159102871, 74.10505096564376 -11.333933607427033 M74.10505096564376 -11.333933607427033 C74.27018518980253 -10.926048881101837, 74.43531941396131 -10.518164154776642, 74.77861333859431 -9.670221523796627 M74.10505096564376 -11.333933607427033 C74.31170556582549 -10.823492749583275, 74.51836016600723 -10.313051891739518, 74.77861333859431 -9.670221523796627 M74.77861333859431 -9.670221523796627 C74.96429066486839 -9.110991000723498, 75.14996799114247 -8.551760477650369, 75.34419740622752 -7.966772425668916 M74.77861333859431 -9.670221523796627 C74.97086285093935 -9.091196623413415, 75.1631123632844 -8.512171723030203, 75.34419740622752 -7.966772425668916 M75.34419740622752 -7.966772425668916 C75.48799086844795 -7.418425633741645, 75.6317843306684 -6.870078841814374, 75.79947906229208 -6.230586150776806 M75.34419740622752 -7.966772425668916 C75.44942185045844 -7.565506015253833, 75.55464629468935 -7.16423960483875, 75.79947906229208 -6.230586150776806 M75.79947906229208 -6.230586150776806 C75.9154078981992 -5.635316079961809, 76.03133673410635 -5.0400460091468124, 76.14258745680561 -4.468797060934628 M75.79947906229208 -6.230586150776806 C75.9000485841807 -5.7141829112547216, 76.00061810606931 -5.197779671732637, 76.14258745680561 -4.468797060934628 M76.14258745680561 -4.468797060934628 C76.21025296011305 -3.943996779347143, 76.27791846342049 -3.419196497759658, 76.37211268377857 -2.6886447254150942 M76.14258745680561 -4.468797060934628 C76.20984050241853 -3.947195719776909, 76.27709354803143 -3.4255943786191896, 76.37211268377857 -2.6886447254150942 M76.37211268377857 -2.6886447254150942 C76.41512034437076 -2.018765696532865, 76.45812800496296 -1.3488866676506355, 76.48711157482028 -0.8974441720063446 M76.37211268377857 -2.6886447254150942 C76.39829119487801 -2.2808932841273157, 76.42446970597747 -1.8731418428395368, 76.48711157482028 -0.8974441720063446 M76.48711157482028 -0.8974441720063446 C76.48711157482028 -0.37496965513702685, 76.48711157482028 0.14750486173229094, 76.48711157482028 0.8974441720063379 M76.48711157482028 -0.8974441720063446 C76.48711157482028 -0.18774435099217957, 76.48711157482028 0.5219554700219855, 76.48711157482028 0.8974441720063379 M76.48711157482028 0.8974441720063379 C76.46173773615097 1.2926621906747289, 76.43636389748166 1.6878802093431196, 76.37211268377857 2.688644725415075 M76.48711157482028 0.8974441720063379 C76.45947102072161 1.327968113146869, 76.43183046662293 1.7584920542873999, 76.37211268377857 2.688644725415075 M76.37211268377857 2.688644725415075 C76.28918028505613 3.3318520330517383, 76.20624788633371 3.975059340688402, 76.14258745680561 4.468797060934609 M76.37211268377857 2.688644725415075 C76.31134744041734 3.159927953470246, 76.2505821970561 3.631211181525417, 76.14258745680561 4.468797060934609 M76.14258745680561 4.468797060934609 C76.06462637943042 4.869110716176678, 75.98666530205523 5.269424371418747, 75.79947906229208 6.2305861507768 M76.14258745680561 4.468797060934609 C76.04722995129947 4.958437697892729, 75.95187244579333 5.44807833485085, 75.79947906229208 6.2305861507768 M75.79947906229208 6.2305861507768 C75.67051399319664 6.722385853052226, 75.5415489241012 7.214185555327653, 75.34419740622752 7.966772425668898 M75.79947906229208 6.2305861507768 C75.70412350666103 6.594218211757223, 75.60876795102999 6.9578502727376454, 75.34419740622752 7.966772425668898 M75.34419740622752 7.966772425668898 C75.18010625207093 8.460988837613607, 75.01601509791435 8.955205249558315, 74.77861333859431 9.670221523796608 M75.34419740622752 7.966772425668898 C75.21062222128987 8.369079600385572, 75.07704703635223 8.771386775102247, 74.77861333859431 9.670221523796608 M74.77861333859431 9.670221523796608 C74.58335551423124 10.152512125026604, 74.38809768986818 10.634802726256599, 74.10505096564377 11.333933607427026 M74.77861333859431 9.670221523796608 C74.52913310715046 10.28644251883508, 74.2796528757066 10.902663513873552, 74.10505096564377 11.333933607427026 M74.10505096564377 11.333933607427026 C73.87216724783774 11.817521630364578, 73.63928353003169 12.301109653302131, 73.32627809964502 12.95107212674338 M74.10505096564377 11.333933607427026 C73.80910016398043 11.948481779413681, 73.5131493623171 12.563029951400335, 73.32627809964502 12.95107212674338 M73.32627809964502 12.95107212674338 C73.09478926555732 13.362103992452367, 72.86330043146964 13.773135858161353, 72.44549488535071 14.514991912694699 M73.32627809964502 12.95107212674338 C73.03066000462776 13.475971989024647, 72.7350419096105 14.000871851305913, 72.44549488535071 14.514991912694699 M72.44549488535071 14.514991912694699 C72.0604532617782 15.106519244655098, 71.6754116382057 15.698046576615498, 71.46632064991579 16.01926648342074 M72.44549488535071 14.514991912694699 C72.23364549012662 14.84044947328681, 72.02179609490253 15.16590703387892, 71.46632064991579 16.01926648342074 M71.46632064991579 16.01926648342074 C71.19994982869501 16.376179116975546, 70.93357900747424 16.733091750530356, 70.39277903030586 17.457714452044534 M71.46632064991579 16.01926648342074 C71.12617229163202 16.475034295368076, 70.78602393334823 16.93080210731541, 70.39277903030586 17.457714452044534 M70.39277903030586 17.457714452044534 C70.0593515839341 17.849377303111957, 69.72592413756236 18.241040154179384, 69.22928143930986 18.824424927316862 M70.39277903030586 17.457714452044534 C69.9389660096573 17.990789048790724, 69.48515298900875 18.52386364553691, 69.22928143930986 18.824424927316862 M69.22928143930986 18.824424927316862 C68.89955534866289 19.16489418692536, 68.5698292580159 19.50536344653386, 67.98060893809864 20.113781802736366 M69.22928143930986 18.824424927316862 C68.76515457088618 19.303674024488874, 68.3010277024625 19.782923121660886, 67.98060893809864 20.113781802736366 M67.98060893809864 20.113781802736366 C67.48267937916471 20.565988253665974, 66.98474982023079 21.01819470459558, 66.65189258981911 21.32048683433575 M67.98060893809864 20.113781802736366 C67.68577925978084 20.381538315818766, 67.39094958146306 20.649294828901166, 66.65189258981911 21.32048683433575 M66.65189258981911 21.32048683433575 C66.2521731421064 21.63925245690541, 65.85245369439367 21.958018079475075, 65.24859237495507 22.439581412302783 M66.65189258981911 21.32048683433575 C66.09187780343947 21.76708372385418, 65.53186301705982 22.21368061337261, 65.24859237495507 22.439581412302783 M65.24859237495507 22.439581412302783 C64.75579911290536 22.783332659232162, 64.26300585085566 23.12708390616154, 63.776474755096395 23.466466936971532 M65.24859237495507 22.439581412302783 C64.88146161715025 22.695675936113066, 64.51433085934543 22.951770459923345, 63.776474755096395 23.466466936971532 M63.776474755096395 23.466466936971532 C63.34899390440509 23.725608340816926, 62.92151305371378 23.984749744662317, 62.241588977311274 24.396923715454903 M63.776474755096395 23.466466936971532 C63.17107604906704 23.833463190284224, 62.565677343037684 24.200459443596912, 62.241588977311274 24.396923715454903 M62.241588977311274 24.396923715454903 C61.90052532920405 24.57485640221075, 61.559461681096835 24.75278908896659, 60.65024221649265 25.227128301267733 M62.241588977311274 24.396923715454903 C61.89964564768443 24.57531533149607, 61.557702318057586 24.75370694753724, 60.65024221649265 25.227128301267733 M60.65024221649265 25.227128301267733 C60.0879521164181 25.476037448827547, 59.52566201634355 25.724946596387365, 59.0089736578235 25.953669205688605 M60.65024221649265 25.227128301267733 C60.08234161787941 25.4785210501011, 59.51444101926617 25.729913798934472, 59.0089736578235 25.953669205688605 M59.0089736578235 25.953669205688605 C58.417327290079186 26.171400538137586, 57.82568092233487 26.389131870586567, 57.324527625862416 26.573560916298717 M59.0089736578235 25.953669205688605 C58.450587644365626 26.15916042030483, 57.89220163090775 26.364651634921056, 57.324527625862416 26.573560916298717 M57.324527625862416 26.573560916298717 C56.700154591423804 26.75887155551916, 56.075781556985184 26.944182194739604, 55.60382587066725 27.084256165092818 M57.324527625862416 26.573560916298717 C56.825641041527035 26.72162783582034, 56.32675445719165 26.869694755341964, 55.60382587066725 27.084256165092818 M55.60382587066725 27.084256165092818 C55.237045128886614 27.167971475936227, 54.87026438710598 27.251686786779636, 53.85393912483945 27.48365639574983 M55.60382587066725 27.084256165092818 C54.962874621196754 27.23054910518667, 54.32192337172626 27.376842045280526, 53.85393912483945 27.48365639574983 M53.85393912483945 27.48365639574983 C53.39623502614634 27.55765444487823, 52.938530927453236 27.631652494006634, 52.0820580483672 27.770120387050888 M53.85393912483945 27.48365639574983 C53.26598645183051 27.578712024280836, 52.67803377882157 27.673767652811843, 52.0820580483672 27.770120387050888 M52.0820580483672 27.770120387050888 C51.422175182991424 27.83377849344843, 50.762292317615646 27.897436599845978, 50.29546368066098 27.942470997009416 M52.0820580483672 27.770120387050888 C51.415002248058066 27.83447045785474, 50.74794644774893 27.898820528658586, 50.29546368066098 27.942470997009416 M50.29546368066098 27.942470997009416 C49.878417705615846 27.95584484969837, 49.46137173057071 27.96921870238732, 48.501497521201024 28 M50.29546368066098 27.942470997009416 C49.63434707118571 27.963671719889874, 48.973230461710436 27.984872442770328, 48.501497521201024 28 M48.501497521201024 28 C48.501497521201024 28, 48.501497521201024 28, 48.50149752120102 28 M48.501497521201024 28 C48.501497521201024 28, 48.50149752120102 28, 48.50149752120102 28 M48.50149752120102 28 C26.65400183231369 28, 4.806506143426361 28, -48.50149752120101 28 M48.50149752120102 28 C23.307083492032827 28, -1.8873305371353624 28, -48.50149752120101 28 M-48.50149752120101 28 C-49.20456019064324 27.977454148619454, -49.90762286008547 27.954908297238912, -50.295463680660966 27.942470997009416 M-48.50149752120101 28 C-48.9365355576343 27.986049176921753, -49.37157359406759 27.972098353843506, -50.295463680660966 27.942470997009416 M-50.295463680660966 27.942470997009416 C-50.90003285098253 27.8841489362493, -51.50460202130409 27.825826875489184, -52.08205804836719 27.770120387050888 M-50.295463680660966 27.942470997009416 C-50.96226503824651 27.8781454719891, -51.629066395832055 27.81381994696878, -52.08205804836719 27.770120387050888 M-52.08205804836719 27.770120387050888 C-52.72737706234316 27.66579021339495, -53.37269607631913 27.56146003973901, -53.85393912483944 27.48365639574983 M-52.08205804836719 27.770120387050888 C-52.61280879749522 27.6843127219654, -53.143559546623244 27.598505056879915, -53.85393912483944 27.48365639574983 M-53.85393912483944 27.48365639574983 C-54.54160795154386 27.326700473513014, -55.22927677824828 27.1697445512762, -55.603825870667215 27.084256165092825 M-53.85393912483944 27.48365639574983 C-54.29792637465579 27.38231920326682, -54.741913624472126 27.28098201078381, -55.603825870667215 27.084256165092825 M-55.603825870667215 27.084256165092825 C-56.28479798215309 26.882147216899373, -56.965770093638966 26.68003826870592, -57.32452762586238 26.573560916298728 M-55.603825870667215 27.084256165092825 C-56.17892143420319 26.91357082057356, -56.754016997739164 26.7428854760543, -57.32452762586238 26.573560916298728 M-57.32452762586238 26.573560916298728 C-57.87402032817502 26.37134252239282, -58.42351303048766 26.16912412848691, -59.008973657823496 25.95366920568861 M-57.32452762586238 26.573560916298728 C-57.753119457661924 26.415835160337036, -58.18171128946146 26.25810940437534, -59.008973657823496 25.95366920568861 M-59.008973657823496 25.95366920568861 C-59.43225639537425 25.766294494011177, -59.855539132925 25.578919782333745, -60.65024221649264 25.22712830126774 M-59.008973657823496 25.95366920568861 C-59.35699882314476 25.79960878880061, -59.70502398846602 25.645548371912614, -60.65024221649264 25.22712830126774 M-60.65024221649264 25.22712830126774 C-61.250233887811554 24.91411303065367, -61.850225559130465 24.6010977600396, -62.24158897731127 24.39692371545491 M-60.65024221649264 25.22712830126774 C-61.134693666861146 24.974390289916457, -61.61914511722965 24.72165227856517, -62.24158897731127 24.39692371545491 M-62.24158897731127 24.39692371545491 C-62.72031080470451 24.1067197304074, -63.199032632097754 23.816515745359887, -63.77647475509636 23.46646693697155 M-62.24158897731127 24.39692371545491 C-62.56891390224109 24.198497422387675, -62.89623882717092 24.000071129320443, -63.77647475509636 23.46646693697155 M-63.77647475509636 23.46646693697155 C-64.234624906477 23.14688122436882, -64.69277505785763 22.827295511766092, -65.24859237495507 22.43958141230279 M-63.77647475509636 23.46646693697155 C-64.24249706081821 23.141389950280463, -64.70851936654006 22.816312963589375, -65.24859237495507 22.43958141230279 M-65.24859237495507 22.43958141230279 C-65.7674977955449 22.025768148035564, -66.28640321613474 21.611954883768334, -66.65189258981908 21.32048683433577 M-65.24859237495507 22.43958141230279 C-65.75865883925225 22.032816980464453, -66.26872530354942 21.626052548626117, -66.65189258981908 21.32048683433577 M-66.65189258981908 21.32048683433577 C-67.0544898056309 20.954858695074094, -67.45708702144272 20.589230555812417, -67.98060893809863 20.113781802736383 M-66.65189258981908 21.32048683433577 C-67.17394106821513 20.846376218902307, -67.69598954661119 20.372265603468843, -67.98060893809863 20.113781802736383 M-67.98060893809863 20.113781802736383 C-68.25625099577823 19.82915874754839, -68.53189305345782 19.544535692360398, -69.22928143930986 18.82442492731687 M-67.98060893809863 20.113781802736383 C-68.30347364961182 19.780397480413225, -68.62633836112501 19.44701315809007, -69.22928143930986 18.82442492731687 M-69.22928143930986 18.82442492731687 C-69.57802705840402 18.414768478940985, -69.92677267749816 18.0051120305651, -70.39277903030585 17.457714452044545 M-69.22928143930986 18.82442492731687 C-69.6194544791954 18.366105473192405, -70.00962751908094 17.90778601906794, -70.39277903030585 17.457714452044545 M-70.39277903030585 17.457714452044545 C-70.80464809050729 16.905847433417893, -71.21651715070874 16.353980414791245, -71.46632064991577 16.01926648342076 M-70.39277903030585 17.457714452044545 C-70.76902296659786 16.953581853940985, -71.14526690288986 16.449449255837425, -71.46632064991577 16.01926648342076 M-71.46632064991577 16.01926648342076 C-71.69186749979882 15.672765954190917, -71.91741434968186 15.326265424961074, -72.4454948853507 14.514991912694716 M-71.46632064991577 16.01926648342076 C-71.75942582384371 15.56897822650783, -72.05253099777167 15.1186899695949, -72.4454948853507 14.514991912694716 M-72.4454948853507 14.514991912694716 C-72.6723659724002 14.112159324449626, -72.8992370594497 13.709326736204536, -73.32627809964501 12.95107212674339 M-72.4454948853507 14.514991912694716 C-72.79722502196466 13.890459438598151, -73.14895515857864 13.265926964501588, -73.32627809964501 12.95107212674339 M-73.32627809964501 12.95107212674339 C-73.49528694298759 12.60012164733259, -73.66429578633016 12.249171167921793, -74.10505096564376 11.333933607427037 M-73.32627809964501 12.95107212674339 C-73.51281790468742 12.563718230260394, -73.69935770972982 12.176364333777398, -74.10505096564376 11.333933607427037 M-74.10505096564376 11.333933607427037 C-74.33407378178036 10.768242823714708, -74.56309659791697 10.202552040002379, -74.77861333859431 9.67022152379663 M-74.10505096564376 11.333933607427037 C-74.31685880956903 10.810764137905556, -74.5286666534943 10.287594668384076, -74.77861333859431 9.67022152379663 M-74.77861333859431 9.67022152379663 C-74.93678977040761 9.193819313166891, -75.0949662022209 8.71741710253715, -75.34419740622752 7.966772425668909 M-74.77861333859431 9.67022152379663 C-74.91734573555071 9.252381648169612, -75.05607813250712 8.834541772542591, -75.34419740622752 7.966772425668909 M-75.34419740622752 7.966772425668909 C-75.47039747365497 7.485516873112825, -75.59659754108242 7.004261320556742, -75.79947906229208 6.23058615077681 M-75.34419740622752 7.966772425668909 C-75.46285379873308 7.5142841750393945, -75.58151019123864 7.061795924409879, -75.79947906229208 6.23058615077681 M-75.79947906229208 6.23058615077681 C-75.9177578453125 5.623249598196605, -76.03603662833291 5.015913045616399, -76.14258745680561 4.468797060934632 M-75.79947906229208 6.23058615077681 C-75.8916243698114 5.757439471582724, -75.98376967733073 5.284292792388637, -76.14258745680561 4.468797060934632 M-76.14258745680561 4.468797060934632 C-76.23426730141223 3.7577462903987673, -76.32594714601885 3.046695519862903, -76.37211268377857 2.6886447254151102 M-76.14258745680561 4.468797060934632 C-76.19202444019848 4.085373580176198, -76.24146142359133 3.701950099417764, -76.37211268377857 2.6886447254151102 M-76.37211268377857 2.6886447254151102 C-76.40542632198765 2.169757920024007, -76.43873996019671 1.6508711146329038, -76.48711157482028 0.8974441720063482 M-76.37211268377857 2.6886447254151102 C-76.40837853513395 2.123774817286659, -76.44464438648933 1.5589049091582075, -76.48711157482028 0.8974441720063482 M-76.48711157482028 0.8974441720063482 C-76.48711157482028 0.43705601066489336, -76.48711157482028 -0.02333215067656147, -76.48711157482028 -0.8974441720063345 M-76.48711157482028 0.8974441720063482 C-76.48711157482028 0.24088677882358256, -76.48711157482028 -0.41567061435918307, -76.48711157482028 -0.8974441720063345 M-76.48711157482028 -0.8974441720063345 C-76.45336980749778 -1.4229994339185175, -76.4196280401753 -1.9485546958307003, -76.37211268377857 -2.688644725415072 M-76.48711157482028 -0.8974441720063345 C-76.44495762773671 -1.554025923886519, -76.40280368065315 -2.210607675766704, -76.37211268377857 -2.688644725415072 M-76.37211268377857 -2.688644725415072 C-76.31081888140268 -3.1640273528121576, -76.24952507902678 -3.6394099802092432, -76.14258745680561 -4.468797060934619 M-76.37211268377857 -2.688644725415072 C-76.30620996865674 -3.1997731699367997, -76.24030725353494 -3.7109016144585274, -76.14258745680561 -4.468797060934619 M-76.14258745680561 -4.468797060934619 C-76.05851451488772 -4.900493848860422, -75.97444157296984 -5.332190636786225, -75.79947906229208 -6.230586150776797 M-76.14258745680561 -4.468797060934619 C-76.01486472839704 -5.124626277104445, -75.88714199998847 -5.780455493274273, -75.79947906229208 -6.230586150776797 M-75.79947906229208 -6.230586150776797 C-75.64276845807345 -6.8281916034679435, -75.48605785385482 -7.425797056159089, -75.34419740622752 -7.9667724256688945 M-75.79947906229208 -6.230586150776797 C-75.70408568977363 -6.594362423938821, -75.60869231725518 -6.958138697100846, -75.34419740622752 -7.9667724256688945 M-75.34419740622752 -7.9667724256688945 C-75.21774706430382 -8.347620708417116, -75.09129672238012 -8.728468991165336, -74.77861333859431 -9.670221523796595 M-75.34419740622752 -7.9667724256688945 C-75.17545919363127 -8.474985037225663, -75.006720981035 -8.98319764878243, -74.77861333859431 -9.670221523796595 M-74.77861333859431 -9.670221523796595 C-74.52489542432444 -10.296909677345363, -74.27117751005456 -10.92359783089413, -74.10505096564377 -11.333933607427022 M-74.77861333859431 -9.670221523796595 C-74.58497133533922 -10.148521015650106, -74.39132933208414 -10.626820507503615, -74.10505096564377 -11.333933607427022 M-74.10505096564377 -11.333933607427022 C-73.89527032133884 -11.76954760391294, -73.68548967703391 -12.20516160039886, -73.32627809964502 -12.951072126743378 M-74.10505096564377 -11.333933607427022 C-73.86199033516064 -11.838654207289592, -73.61892970467753 -12.343374807152161, -73.32627809964502 -12.951072126743378 M-73.32627809964502 -12.951072126743378 C-73.07368891439815 -13.399569802577739, -72.82109972915127 -13.8480674784121, -72.44549488535071 -14.514991912694708 M-73.32627809964502 -12.951072126743378 C-73.14909001578853 -13.265687511869658, -72.97190193193204 -13.580302896995937, -72.44549488535071 -14.514991912694708 M-72.44549488535071 -14.514991912694708 C-72.19769077976687 -14.89568556359097, -71.94988667418303 -15.276379214487234, -71.46632064991579 -16.01926648342075 M-72.44549488535071 -14.514991912694708 C-72.08217558918321 -15.073147916499392, -71.71885629301569 -15.631303920304077, -71.46632064991579 -16.01926648342075 M-71.46632064991579 -16.01926648342075 C-71.08828613332382 -16.525798296001042, -70.71025161673184 -17.032330108581334, -70.39277903030586 -17.457714452044534 M-71.46632064991579 -16.01926648342075 C-71.10304497780344 -16.506022788956734, -70.7397693056911 -16.992779094492718, -70.39277903030586 -17.457714452044534 M-70.39277903030586 -17.457714452044534 C-70.06989680583101 -17.836990285431735, -69.74701458135615 -18.21626611881894, -69.22928143930986 -18.824424927316862 M-70.39277903030586 -17.457714452044534 C-69.98738918098962 -17.933908436387277, -69.58199933167339 -18.41010242073002, -69.22928143930986 -18.824424927316862 M-69.22928143930986 -18.824424927316862 C-68.74044965959835 -19.32918387370449, -68.25161787988685 -19.83394282009212, -67.98060893809865 -20.11378180273636 M-69.22928143930986 -18.824424927316862 C-68.81951510608775 -19.247542308810313, -68.40974877286564 -19.670659690303765, -67.98060893809865 -20.11378180273636 M-67.98060893809865 -20.11378180273636 C-67.65262333775439 -20.41164964694557, -67.32463773741014 -20.70951749115478, -66.65189258981911 -21.320486834335746 M-67.98060893809865 -20.11378180273636 C-67.67155192642542 -20.39445920353755, -67.3624949147522 -20.675136604338743, -66.65189258981911 -21.320486834335746 M-66.65189258981911 -21.320486834335746 C-66.35559107888528 -21.55677940439113, -66.05928956795144 -21.793071974446512, -65.24859237495508 -22.43958141230278 M-66.65189258981911 -21.320486834335746 C-66.15052925205244 -21.720310754365933, -65.64916591428576 -22.120134674396116, -65.24859237495508 -22.43958141230278 M-65.24859237495508 -22.43958141230278 C-64.84832110488304 -22.718793322841023, -64.448049834811 -22.998005233379264, -63.776474755096395 -23.46646693697153 M-65.24859237495508 -22.43958141230278 C-64.93186520191524 -22.660516577317022, -64.61513802887542 -22.88145174233127, -63.776474755096395 -23.46646693697153 M-63.776474755096395 -23.46646693697153 C-63.43232877397376 -23.67509025315434, -63.08818279285112 -23.883713569337154, -62.24158897731128 -24.3969237154549 M-63.776474755096395 -23.46646693697153 C-63.40924223297176 -23.689085449981327, -63.042009710847125 -23.911703962991126, -62.24158897731128 -24.3969237154549 M-62.24158897731128 -24.3969237154549 C-61.8683389307644 -24.59164802566034, -61.49508888421753 -24.78637233586578, -60.65024221649265 -25.227128301267733 M-62.24158897731128 -24.3969237154549 C-61.77887407448927 -24.6383217838741, -61.31615917166727 -24.8797198522933, -60.65024221649265 -25.227128301267733 M-60.65024221649265 -25.227128301267733 C-60.09707295128917 -25.47199992579008, -59.54390368608569 -25.716871550312426, -59.0089736578235 -25.953669205688602 M-60.65024221649265 -25.227128301267733 C-60.08798971290783 -25.47602080597681, -59.525737209323 -25.72491331068588, -59.0089736578235 -25.953669205688602 M-59.0089736578235 -25.953669205688602 C-58.39132822554777 -26.180968434217863, -57.77368279327204 -26.40826766274712, -57.324527625862416 -26.573560916298717 M-59.0089736578235 -25.953669205688602 C-58.66734100677929 -26.079393179290484, -58.32570835573507 -26.205117152892363, -57.324527625862416 -26.573560916298717 M-57.324527625862416 -26.573560916298717 C-56.67630927334414 -26.765948720758576, -56.02809092082585 -26.958336525218435, -55.60382587066725 -27.084256165092814 M-57.324527625862416 -26.573560916298717 C-56.97886543728506 -26.676151639450623, -56.63320324870771 -26.778742362602525, -55.60382587066725 -27.084256165092814 M-55.60382587066725 -27.084256165092814 C-55.18919386753117 -27.178893214081942, -54.774561864395096 -27.273530263071066, -53.85393912483946 -27.483656395749826 M-55.60382587066725 -27.084256165092814 C-54.927569505949656 -27.23860726735441, -54.25131314123206 -27.392958369616007, -53.85393912483946 -27.483656395749826 M-53.85393912483946 -27.483656395749826 C-53.453649102172285 -27.548372182319167, -53.053359079505114 -27.613087968888507, -52.0820580483672 -27.770120387050888 M-53.85393912483946 -27.483656395749826 C-53.28675773275077 -27.575353884665336, -52.719576340662094 -27.667051373580847, -52.0820580483672 -27.770120387050888 M-52.0820580483672 -27.770120387050888 C-51.618263455486215 -27.81486209363151, -51.15446886260522 -27.859603800212135, -50.29546368066098 -27.942470997009416 M-52.0820580483672 -27.770120387050888 C-51.507579490558626 -27.82553964261113, -50.93310093275005 -27.880958898171375, -50.29546368066098 -27.942470997009416 M-50.29546368066098 -27.942470997009416 C-49.80473340940804 -27.95820776165997, -49.3140031381551 -27.973944526310525, -48.501497521201024 -28 M-50.29546368066098 -27.942470997009416 C-49.86124354633424 -27.956395591559055, -49.427023412007486 -27.970320186108697, -48.501497521201024 -28 M-48.501497521201024 -28 C-48.501497521201024 -28, -48.501497521201024 -28, -48.50149752120102 -28 M-48.501497521201024 -28 C-48.501497521201024 -28, -48.50149752120102 -28, -48.50149752120102 -28" style="stroke:var(--d-node-stroke)" stroke-width="1.3" fill="none" stroke-dasharray="0 0" style="fill:var(--d-person) !important;stroke:var(--d-node-stroke) !important"/></g><g class="label" style="color:var(--d-ink) !important" transform="translate(-60, -21)"><rect/><foreignObject width="120" height="42"><div style="color: var(--d-ink) !important; display: table; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center; width: 120px;" xmlns="http://www.w3.org/1999/xhtml"><span style="color:var(--d-ink) !important" class="nodeLabel"><p><b>Home user</b><br />Apple Home app</p></span></div></foreignObject></g></g><g class="node default external" id="diagram-svg-1-flowchart-hub-1" data-look="classic" transform="translate(211.73046875, 202.5)"><rect class="basic label-container" style="fill:var(--d-external) !important;stroke:var(--d-muted) !important;stroke-dasharray:6 4 !important" x="-88" y="-35" width="176" height="70"/><g class="label" style="color:var(--d-ink) !important" transform="translate(-60, -21)"><rect/><foreignObject width="120" height="42"><div style="color: var(--d-ink) !important; display: table; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center; width: 120px;" xmlns="http://www.w3.org/1999/xhtml"><span style="color:var(--d-ink) !important" class="nodeLabel"><p><b>Apple home hub</b><br />Matter controller</p></span></div></foreignObject></g></g><g class="node default system" id="diagram-svg-1-flowchart-bridge-2" data-look="classic" transform="translate(211.73046875, 402)"><rect class="basic label-container" style="fill:var(--d-system) !important;stroke:var(--d-ink) !important;stroke-width:2px !important" x="-128" y="-45.5" width="256" height="91"/><g class="label" style="color:var(--d-system-ink) !important" transform="translate(-100, -31.5)"><rect/><foreignObject width="200" height="63"><div style="color: var(--d-system-ink) !important; display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;" xmlns="http://www.w3.org/1999/xhtml"><span style="color:var(--d-system-ink) !important" class="nodeLabel"><p><b>keylight-matter-bridge</b><br />Exposes Key Lights to Apple Home</p></span></div></foreignObject></g></g><g class="node default external" id="diagram-svg-1-flowchart-lights-3" data-look="classic" transform="translate(112, 601.5)"><rect class="basic label-container" style="fill:var(--d-external) !important;stroke:var(--d-muted) !important;stroke-dasharray:6 4 !important" x="-92.4609375" y="-35" width="184.921875" height="70"/><g class="label" style="color:var(--d-ink) !important" transform="translate(-64.4609375, -21)"><rect/><foreignObject width="128.921875" height="42"><div style="color: var(--d-ink) !important; display: table-cell; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center;" xmlns="http://www.w3.org/1999/xhtml"><span style="color:var(--d-ink) !important" class="nodeLabel"><p><b>Elgato Key Lights</b><br />HTTP API, port 9123</p></span></div></foreignObject></g></g><g class="node default store" id="diagram-svg-1-flowchart-storage-4" data-look="classic" transform="translate(311.4609375, 613.9015464782715)"><path d="M0,12.934362934362936 a67,12.934362934362936 0,0,0 134,0 a67,12.934362934362936 0,0,0 -134,0 l0,68.93436293436294 a67,12.934362934362936 0,0,0 134,0 l0,-68.93436293436294" class="basic label-container outer-path" style="fill:var(--d-store) !important;stroke:var(--d-node-stroke) !important" transform="translate(-67, -47.401544401544406)"/><g class="label" style="color:var(--d-ink) !important" transform="translate(-60, -11.666666666666666)"><rect/><foreignObject width="120" height="42"><div style="color: var(--d-ink) !important; display: table; white-space: nowrap; line-height: 1.5; max-width: 200px; text-align: center; width: 120px;" xmlns="http://www.w3.org/1999/xhtml"><span style="color:var(--d-ink) !important" class="nodeLabel"><p><b>Pairing storage</b><br />local files</p></span></div></foreignObject></g></g></g></g></g><defs><filter id="diagram-svg-1-drop-shadow" height="130%" width="130%"><feDropShadow dx="4" dy="4" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/></filter></defs><defs><filter id="diagram-svg-1-drop-shadow-small" height="150%" width="150%"><feDropShadow dx="2" dy="2" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/></filter></defs></svg></div>
+<figcaption class="title-block">
+<ul class="legend" aria-label="Legend"><li><svg class="swatch sw-person" viewBox="0 0 32 18" aria-hidden="true"><rect x="1" y="2" width="30" height="14" rx="7"/></svg>Person or agent</li><li><svg class="swatch sw-system" viewBox="0 0 32 18" aria-hidden="true"><rect x="1" y="2" width="30" height="14" rx="2"/></svg>System in scope</li><li><svg class="swatch sw-external" viewBox="0 0 32 18" aria-hidden="true"><rect x="1" y="2" width="30" height="14" rx="2"/></svg>External system</li><li><svg class="swatch sw-store" viewBox="0 0 32 18" aria-hidden="true"><path d="M2 5 v8 a14 3 0 0 0 28 0 v-8"/><ellipse cx="16" cy="5" rx="14" ry="3"/></svg>Data store</li><li><svg class="swatch sw-edge sw-edge-solid" viewBox="0 0 32 18" aria-hidden="true"><path class="sw-line" d="M2 9 H26"/><path class="sw-head" d="M24 5 l6 4 l-6 4 z"/></svg>Calls or sends</li></ul>
+<div class="title-cell"><span class="view-name">Context view</span><span class="diagram-title">keylight-matter-bridge and its surroundings</span>
+<button type="button" class="size-toggle" hidden>Show actual size</button></div>
+</figcaption>
+</figure><p>The diagram shows the surroundings the bridge is built for. None of these
+connections exist in the code yet.</p>
+
+</section>
+<section id="modules-and-dependencies" data-view="module-view">
+<h2>Modules and dependencies</h2>
+<p>Arrows show permitted dependencies. There is one module so far.</p>
+<figure class="sheet" id="diagram-2" style="--natural-width: 272px">
+<div class="sheet-canvas" data-natural-width="272"><svg role="img" aria-label="Modules of the keylight-matter-bridge binary" id="diagram-svg-2" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="flowchart" style="max-width: 272px; background-color: transparent;" viewBox="4 4 272 128" role="graphics-document document" aria-roledescription="flowchart-v2"><style>#diagram-svg-2{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:14px;fill:var(--d-ink);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#diagram-svg-2 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#diagram-svg-2 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#diagram-svg-2 .error-icon{fill:var(--d-cluster);}#diagram-svg-2 .error-text{fill:#54fff0;stroke:#54fff0;}#diagram-svg-2 .edge-thickness-normal{stroke-width:1px;}#diagram-svg-2 .edge-thickness-thick{stroke-width:3.5px;}#diagram-svg-2 .edge-pattern-solid{stroke-dasharray:0;}#diagram-svg-2 .edge-thickness-invisible{stroke-width:0;fill:none;}#diagram-svg-2 .edge-pattern-dashed{stroke-dasharray:3;}#diagram-svg-2 .edge-pattern-dotted{stroke-dasharray:2;}#diagram-svg-2 .marker{fill:var(--d-line);stroke:var(--d-line);}#diagram-svg-2 .marker.cross{stroke:var(--d-line);}#diagram-svg-2 svg{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:14px;}#diagram-svg-2 p{margin:0;}#diagram-svg-2 .label{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;color:var(--d-ink);}#diagram-svg-2 .cluster-label text{fill:var(--d-ink);}#diagram-svg-2 .cluster-label span{color:var(--d-ink);}#diagram-svg-2 .cluster-label span p{background-color:transparent;}#diagram-svg-2 .label text,#diagram-svg-2 span{fill:var(--d-ink);color:var(--d-ink);}#diagram-svg-2 .node rect,#diagram-svg-2 .node circle,#diagram-svg-2 .node ellipse,#diagram-svg-2 .node polygon,#diagram-svg-2 .node path{fill:var(--d-node);stroke:var(--d-node-stroke);stroke-width:1px;}#diagram-svg-2 .rough-node .label text,#diagram-svg-2 .node .label text,#diagram-svg-2 .image-shape .label,#diagram-svg-2 .icon-shape .label{text-anchor:middle;}#diagram-svg-2 .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#diagram-svg-2 .rough-node .label,#diagram-svg-2 .node .label,#diagram-svg-2 .image-shape .label,#diagram-svg-2 .icon-shape .label{text-align:center;}#diagram-svg-2 .node.clickable{cursor:pointer;}#diagram-svg-2 .root .anchor path{fill:var(--d-line)!important;stroke-width:0;stroke:var(--d-line);}#diagram-svg-2 .arrowheadPath{fill:#54fffb;}#diagram-svg-2 .edgePaths .path{stroke:var(--d-line);stroke-width:1px;}#diagram-svg-2 .flowchart-link{stroke:var(--d-line);fill:none;}#diagram-svg-2 .edgeLabel{background-color:var(--d-label-bg);text-align:center;}#diagram-svg-2 .edgeLabel p{background-color:var(--d-label-bg);}#diagram-svg-2 .edgeLabel rect{opacity:0.5;background-color:var(--d-label-bg);fill:var(--d-label-bg);}#diagram-svg-2 .labelBkg{background-color:color-mix(in srgb, var(--d-label-bg) 50%, transparent);}#diagram-svg-2 .cluster rect{fill:var(--d-cluster);stroke:var(--d-cluster-stroke);stroke-width:1px;}#diagram-svg-2 .cluster text{fill:var(--d-ink);}#diagram-svg-2 .cluster span{color:var(--d-ink);}#diagram-svg-2 .node .collapsed-indicator{fill:var(--d-cluster-stroke);stroke:none;opacity:0.6;}#diagram-svg-2 .node .collapsed-separator{stroke:var(--d-cluster-stroke);stroke-width:0.75px;}#diagram-svg-2 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:12px;background:var(--d-cluster);border:1px solid hsl(354.7368421053, 60%, 23.5294117647%);border-radius:2px;pointer-events:none;z-index:100;}#diagram-svg-2 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:var(--d-ink);}#diagram-svg-2 rect.text{fill:none;stroke-width:0;}#diagram-svg-2 .icon-shape,#diagram-svg-2 .image-shape{background-color:var(--d-label-bg);text-align:center;}#diagram-svg-2 .icon-shape p,#diagram-svg-2 .image-shape p{background-color:var(--d-label-bg);padding:2px;}#diagram-svg-2 .icon-shape .label rect,#diagram-svg-2 .image-shape .label rect{opacity:0.5;background-color:var(--d-label-bg);fill:var(--d-label-bg);}#diagram-svg-2 .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#diagram-svg-2 .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#diagram-svg-2 .node .neo-node{stroke:var(--d-node-stroke);}#diagram-svg-2 [data-look="neo"].node rect,#diagram-svg-2 [data-look="neo"].cluster rect,#diagram-svg-2 [data-look="neo"].node polygon{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-2 [data-look="neo"].swimlane.cluster rect{filter:none;}#diagram-svg-2 [data-look="neo"].node path{stroke:var(--d-node-stroke);stroke-width:1px;}#diagram-svg-2 [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-2 [data-look="neo"].node .neo-line path{stroke:var(--d-node-stroke);filter:none;}#diagram-svg-2 [data-look="neo"].node circle{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-2 [data-look="neo"].node circle .state-start{fill:#000000;}#diagram-svg-2 [data-look="neo"].icon-shape .icon{fill:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-2 [data-look="neo"].icon-shape .icon-neo path{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-2 .label b,#diagram-svg-2 .nodeLabel b{font-weight:700;}#diagram-svg-2 .nodeLabel .path{font-size:12px;opacity:0.8;}#diagram-svg-2 .edgeLabel{font-size:13px;}#diagram-svg-2 :root{--mermaid-font-family:Arial,"Liberation Sans",Helvetica,sans-serif;}#diagram-svg-2 .person&gt;*{fill:var(--d-person)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-2 .person span{fill:var(--d-person)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-2 .person tspan{fill:var(--d-ink)!important;}#diagram-svg-2 .system&gt;*{fill:var(--d-system)!important;stroke:var(--d-ink)!important;color:var(--d-system-ink)!important;stroke-width:2px!important;}#diagram-svg-2 .system span{fill:var(--d-system)!important;stroke:var(--d-ink)!important;color:var(--d-system-ink)!important;stroke-width:2px!important;}#diagram-svg-2 .system tspan{fill:var(--d-system-ink)!important;}#diagram-svg-2 .process&gt;*{fill:var(--d-node)!important;stroke:var(--d-ink)!important;color:var(--d-ink)!important;stroke-width:2px!important;}#diagram-svg-2 .process span{fill:var(--d-node)!important;stroke:var(--d-ink)!important;color:var(--d-ink)!important;stroke-width:2px!important;}#diagram-svg-2 .process tspan{fill:var(--d-ink)!important;}#diagram-svg-2 .group&gt;*{fill:var(--d-group)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;stroke-width:1.5px!important;}#diagram-svg-2 .group span{fill:var(--d-group)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;stroke-width:1.5px!important;}#diagram-svg-2 .group tspan{fill:var(--d-ink)!important;}#diagram-svg-2 .module&gt;*{fill:var(--d-node)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-2 .module span{fill:var(--d-node)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-2 .module tspan{fill:var(--d-ink)!important;}#diagram-svg-2 .external&gt;*{fill:var(--d-external)!important;stroke:var(--d-muted)!important;color:var(--d-ink)!important;stroke-dasharray:6,4!important;}#diagram-svg-2 .external span{fill:var(--d-external)!important;stroke:var(--d-muted)!important;color:var(--d-ink)!important;stroke-dasharray:6,4!important;}#diagram-svg-2 .external tspan{fill:var(--d-ink)!important;}#diagram-svg-2 .store&gt;*{fill:var(--d-store)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-2 .store span{fill:var(--d-store)!important;stroke:var(--d-node-stroke)!important;color:var(--d-ink)!important;}#diagram-svg-2 .store tspan{fill:var(--d-ink)!important;}#diagram-svg-2 .error&gt;*{fill:var(--d-error-tint)!important;stroke:var(--d-error)!important;color:var(--d-error)!important;}#diagram-svg-2 .error span{fill:var(--d-error-tint)!important;stroke:var(--d-error)!important;color:var(--d-error)!important;}#diagram-svg-2 .error tspan{fill:var(--d-error)!important;}</style><g><marker id="diagram-svg-2_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-pointEnd-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="11.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="14" orient="auto"><path d="M 0 0 L 11.5 7 L 0 14 z" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-pointStart-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="1" refY="7" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="14" orient="auto"><polygon points="0,7 11.5,14 11.5,0" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-circleEnd-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refY="5" refX="12.25" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-circleStart-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-2" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="diagram-svg-2_flowchart-v2-crossEnd-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="17.7" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5;"/></marker><marker id="diagram-svg-2_flowchart-v2-crossStart-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="-3.5" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edges edgePaths"/><g class="edgeLabels"/><g class="nodes"><g class="node default module" id="diagram-svg-2-flowchart-main-0" data-look="classic" transform="translate(140, 68)"><rect class="basic label-container" style="fill:var(--d-node) !important;stroke:var(--d-node-stroke) !important" x="-128" y="-56" width="256" height="112"/><g class="label" style="color:var(--d-ink) !important" transform="translate(-100, -42)"><rect/><foreignObject width="200" height="84"><div style="color: var(--d-ink) !important; display: table; white-space: break-spaces; line-height: 1.5; max-width: 200px; text-align: center; width: 200px;" xmlns="http://www.w3.org/1999/xhtml"><span style="color:var(--d-ink) !important" class="nodeLabel"><p><b>main</b><br /><span class="path">src/main.rs</span><br />Entry point, prints name and version</p></span></div></foreignObject></g></g></g></g></g><defs><filter id="diagram-svg-2-drop-shadow" height="130%" width="130%"><feDropShadow dx="4" dy="4" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/></filter></defs><defs><filter id="diagram-svg-2-drop-shadow-small" height="150%" width="150%"><feDropShadow dx="2" dy="2" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/></filter></defs></svg></div>
+<figcaption class="title-block">
+<ul class="legend" aria-label="Legend"><li><svg class="swatch sw-module" viewBox="0 0 32 18" aria-hidden="true"><rect x="1" y="2" width="30" height="14" rx="2"/></svg>Module</li></ul>
+<div class="title-cell"><span class="view-name">Module view</span><span class="diagram-title">Modules of the keylight-matter-bridge binary</span>
+<button type="button" class="size-toggle" hidden>Show actual size</button></div>
+</figcaption>
+</figure><p>Features join as module folders next to <code>main</code>, following
+<a href="adr/0005-organize-code-by-feature.md">ADR 0005</a>: features depend on shared
+modules, never on each other, and only <code>main</code> wires them together. Rust module
+privacy hides each feature&#39;s files; reviews check that features don&#39;t import
+each other.</p>
+
+</section>
+<section id="runtime-flow" data-view="runtime-view">
+<h2>Runtime flow</h2>
+<figure class="sheet" id="diagram-3" style="--natural-width: 448px">
+<div class="sheet-canvas" data-natural-width="448"><svg role="img" aria-label="Starting the scaffold binary" id="diagram-svg-3" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="max-width: 448px; background-color: transparent;" viewBox="-50 -10 448 173" role="graphics-document document" aria-roledescription="sequence"><g><line id="actor1" x1="273" y1="65" x2="273" y2="2000" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="Main" data-et="life-line" data-id="Main"/><g id="root-1" data-et="participant" data-type="participant" data-id="Main"><rect x="198" y="0" fill="#eaeaea" stroke="#666" width="150" height="65" name="Main" rx="3" ry="3" class="actor actor-top"/><text x="273" y="32.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-box" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: Arial, &quot;Liberation Sans&quot;, Helvetica, sans-serif;"><tspan x="273" dy="0">main</tspan></text></g></g><g><line id="actor0" x1="75" y1="80" x2="75" y2="2000" class="actor-line 200" stroke-width="0.5px" stroke="#999" name="Operator" data-et="life-line" data-id="Operator"/></g><style>#diagram-svg-3{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:14px;fill:var(--d-ink);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#diagram-svg-3 .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#diagram-svg-3 .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#diagram-svg-3 .error-icon{fill:var(--d-cluster);}#diagram-svg-3 .error-text{fill:#54fff0;stroke:#54fff0;}#diagram-svg-3 .edge-thickness-normal{stroke-width:1px;}#diagram-svg-3 .edge-thickness-thick{stroke-width:3.5px;}#diagram-svg-3 .edge-pattern-solid{stroke-dasharray:0;}#diagram-svg-3 .edge-thickness-invisible{stroke-width:0;fill:none;}#diagram-svg-3 .edge-pattern-dashed{stroke-dasharray:3;}#diagram-svg-3 .edge-pattern-dotted{stroke-dasharray:2;}#diagram-svg-3 .marker{fill:var(--d-line);stroke:var(--d-line);}#diagram-svg-3 .marker.cross{stroke:var(--d-line);}#diagram-svg-3 svg{font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:14px;}#diagram-svg-3 p{margin:0;}#diagram-svg-3 .actor{stroke:var(--d-node-stroke);fill:var(--d-node);stroke-width:1;}#diagram-svg-3 rect.actor.outer-path[data-look="neo"]{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 rect.note[data-look="neo"]{stroke:var(--d-cluster-stroke);fill:var(--d-cluster);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 text.actor&gt;tspan{fill:var(--d-ink);stroke:none;}#diagram-svg-3 .actor-line{stroke:var(--d-muted);}#diagram-svg-3 .innerArc{stroke-width:1.5;stroke-dasharray:none;}#diagram-svg-3 .messageLine0{stroke-width:1.5;stroke-dasharray:none;stroke:var(--d-line);}#diagram-svg-3 .messageLine1{stroke-width:1.5;stroke-dasharray:2,2;stroke:var(--d-line);}#diagram-svg-3 [id$="-arrowhead"] path{fill:var(--d-line);stroke:var(--d-line);}#diagram-svg-3 .sequenceNumber{fill:var(--d-paper);}#diagram-svg-3 [id$="-sequencenumber"]{fill:var(--d-line);}#diagram-svg-3 [id$="-crosshead"] path{fill:var(--d-line);stroke:var(--d-line);}#diagram-svg-3 .messageText{fill:var(--d-ink);stroke:none;}#diagram-svg-3 .labelBox{stroke:var(--d-cluster-stroke);fill:var(--d-cluster);filter:none;}#diagram-svg-3 .labelText,#diagram-svg-3 .labelText&gt;tspan{fill:var(--d-ink);stroke:none;}#diagram-svg-3 .loopText,#diagram-svg-3 .loopText&gt;tspan{fill:var(--d-ink);stroke:none;}#diagram-svg-3 .sectionTitle,#diagram-svg-3 .sectionTitle&gt;tspan{fill:var(--d-ink);stroke:none;}#diagram-svg-3 .loopLine{stroke-width:2px;stroke-dasharray:2,2;stroke:var(--d-cluster-stroke);fill:var(--d-cluster-stroke);}#diagram-svg-3 .note{stroke:var(--d-cluster-stroke);fill:var(--d-cluster);}#diagram-svg-3 .noteText,#diagram-svg-3 .noteText&gt;tspan{fill:var(--d-ink);stroke:none;}#diagram-svg-3 .activation0{fill:var(--d-cluster);stroke:var(--d-node-stroke);}#diagram-svg-3 .activation1{fill:var(--d-cluster);stroke:var(--d-node-stroke);}#diagram-svg-3 .activation2{fill:var(--d-cluster);stroke:var(--d-node-stroke);}#diagram-svg-3 .actorPopupMenu{position:absolute;}#diagram-svg-3 .actorPopupMenuPanel{position:absolute;fill:var(--d-node);box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);filter:drop-shadow(3px 5px 2px rgb(0 0 0 / 0.4));}#diagram-svg-3 .actor-man circle,#diagram-svg-3 line{fill:var(--d-node);stroke-width:2px;}#diagram-svg-3 g rect.rect{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));stroke:var(--d-node-stroke);}#diagram-svg-3 .node .neo-node{stroke:var(--d-node-stroke);}#diagram-svg-3 [data-look="neo"].node rect,#diagram-svg-3 [data-look="neo"].cluster rect,#diagram-svg-3 [data-look="neo"].node polygon{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 [data-look="neo"].swimlane.cluster rect{filter:none;}#diagram-svg-3 [data-look="neo"].node path{stroke:var(--d-node-stroke);stroke-width:1px;}#diagram-svg-3 [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 [data-look="neo"].node .neo-line path{stroke:var(--d-node-stroke);filter:none;}#diagram-svg-3 [data-look="neo"].node circle{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 [data-look="neo"].node circle .state-start{fill:#000000;}#diagram-svg-3 [data-look="neo"].icon-shape .icon{fill:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 [data-look="neo"].icon-shape .icon-neo path{stroke:var(--d-node-stroke);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#diagram-svg-3 .label b,#diagram-svg-3 .nodeLabel b{font-weight:700;}#diagram-svg-3 .nodeLabel .path{font-size:12px;opacity:0.8;}#diagram-svg-3 .edgeLabel{font-size:13px;}#diagram-svg-3 :root{--mermaid-font-family:Arial,"Liberation Sans",Helvetica,sans-serif;}</style><g/><defs><symbol id="diagram-svg-3-computer" width="24" height="24"><path transform="scale(.5)" d="M2 2v13h20v-13h-20zm18 11h-16v-9h16v9zm-10.228 6l.466-1h3.524l.467 1h-4.457zm14.228 3h-24l2-6h2.104l-1.33 4h18.45l-1.297-4h2.073l2 6zm-5-10h-14v-7h14v7z"/></symbol></defs><defs><symbol id="diagram-svg-3-database" fill-rule="evenodd" clip-rule="evenodd"><path transform="scale(.5)" d="M12.258.001l.256.004.255.005.253.008.251.01.249.012.247.015.246.016.242.019.241.02.239.023.236.024.233.027.231.028.229.031.225.032.223.034.22.036.217.038.214.04.211.041.208.043.205.045.201.046.198.048.194.05.191.051.187.053.183.054.18.056.175.057.172.059.168.06.163.061.16.063.155.064.15.066.074.033.073.033.071.034.07.034.069.035.068.035.067.035.066.035.064.036.064.036.062.036.06.036.06.037.058.037.058.037.055.038.055.038.053.038.052.038.051.039.05.039.048.039.047.039.045.04.044.04.043.04.041.04.04.041.039.041.037.041.036.041.034.041.033.042.032.042.03.042.029.042.027.042.026.043.024.043.023.043.021.043.02.043.018.044.017.043.015.044.013.044.012.044.011.045.009.044.007.045.006.045.004.045.002.045.001.045v17l-.001.045-.002.045-.004.045-.006.045-.007.045-.009.044-.011.045-.012.044-.013.044-.015.044-.017.043-.018.044-.02.043-.021.043-.023.043-.024.043-.026.043-.027.042-.029.042-.03.042-.032.042-.033.042-.034.041-.036.041-.037.041-.039.041-.04.041-.041.04-.043.04-.044.04-.045.04-.047.039-.048.039-.05.039-.051.039-.052.038-.053.038-.055.038-.055.038-.058.037-.058.037-.06.037-.06.036-.062.036-.064.036-.064.036-.066.035-.067.035-.068.035-.069.035-.07.034-.071.034-.073.033-.074.033-.15.066-.155.064-.16.063-.163.061-.168.06-.172.059-.175.057-.18.056-.183.054-.187.053-.191.051-.194.05-.198.048-.201.046-.205.045-.208.043-.211.041-.214.04-.217.038-.22.036-.223.034-.225.032-.229.031-.231.028-.233.027-.236.024-.239.023-.241.02-.242.019-.246.016-.247.015-.249.012-.251.01-.253.008-.255.005-.256.004-.258.001-.258-.001-.256-.004-.255-.005-.253-.008-.251-.01-.249-.012-.247-.015-.245-.016-.243-.019-.241-.02-.238-.023-.236-.024-.234-.027-.231-.028-.228-.031-.226-.032-.223-.034-.22-.036-.217-.038-.214-.04-.211-.041-.208-.043-.204-.045-.201-.046-.198-.048-.195-.05-.19-.051-.187-.053-.184-.054-.179-.056-.176-.057-.172-.059-.167-.06-.164-.061-.159-.063-.155-.064-.151-.066-.074-.033-.072-.033-.072-.034-.07-.034-.069-.035-.068-.035-.067-.035-.066-.035-.064-.036-.063-.036-.062-.036-.061-.036-.06-.037-.058-.037-.057-.037-.056-.038-.055-.038-.053-.038-.052-.038-.051-.039-.049-.039-.049-.039-.046-.039-.046-.04-.044-.04-.043-.04-.041-.04-.04-.041-.039-.041-.037-.041-.036-.041-.034-.041-.033-.042-.032-.042-.03-.042-.029-.042-.027-.042-.026-.043-.024-.043-.023-.043-.021-.043-.02-.043-.018-.044-.017-.043-.015-.044-.013-.044-.012-.044-.011-.045-.009-.044-.007-.045-.006-.045-.004-.045-.002-.045-.001-.045v-17l.001-.045.002-.045.004-.045.006-.045.007-.045.009-.044.011-.045.012-.044.013-.044.015-.044.017-.043.018-.044.02-.043.021-.043.023-.043.024-.043.026-.043.027-.042.029-.042.03-.042.032-.042.033-.042.034-.041.036-.041.037-.041.039-.041.04-.041.041-.04.043-.04.044-.04.046-.04.046-.039.049-.039.049-.039.051-.039.052-.038.053-.038.055-.038.056-.038.057-.037.058-.037.06-.037.061-.036.062-.036.063-.036.064-.036.066-.035.067-.035.068-.035.069-.035.07-.034.072-.034.072-.033.074-.033.151-.066.155-.064.159-.063.164-.061.167-.06.172-.059.176-.057.179-.056.184-.054.187-.053.19-.051.195-.05.198-.048.201-.046.204-.045.208-.043.211-.041.214-.04.217-.038.22-.036.223-.034.226-.032.228-.031.231-.028.234-.027.236-.024.238-.023.241-.02.243-.019.245-.016.247-.015.249-.012.251-.01.253-.008.255-.005.256-.004.258-.001.258.001zm-9.258 20.499v.01l.001.021.003.021.004.022.005.021.006.022.007.022.009.023.01.022.011.023.012.023.013.023.015.023.016.024.017.023.018.024.019.024.021.024.022.025.023.024.024.025.052.049.056.05.061.051.066.051.07.051.075.051.079.052.084.052.088.052.092.052.097.052.102.051.105.052.11.052.114.051.119.051.123.051.127.05.131.05.135.05.139.048.144.049.147.047.152.047.155.047.16.045.163.045.167.043.171.043.176.041.178.041.183.039.187.039.19.037.194.035.197.035.202.033.204.031.209.03.212.029.216.027.219.025.222.024.226.021.23.02.233.018.236.016.24.015.243.012.246.01.249.008.253.005.256.004.259.001.26-.001.257-.004.254-.005.25-.008.247-.011.244-.012.241-.014.237-.016.233-.018.231-.021.226-.021.224-.024.22-.026.216-.027.212-.028.21-.031.205-.031.202-.034.198-.034.194-.036.191-.037.187-.039.183-.04.179-.04.175-.042.172-.043.168-.044.163-.045.16-.046.155-.046.152-.047.148-.048.143-.049.139-.049.136-.05.131-.05.126-.05.123-.051.118-.052.114-.051.11-.052.106-.052.101-.052.096-.052.092-.052.088-.053.083-.051.079-.052.074-.052.07-.051.065-.051.06-.051.056-.05.051-.05.023-.024.023-.025.021-.024.02-.024.019-.024.018-.024.017-.024.015-.023.014-.024.013-.023.012-.023.01-.023.01-.022.008-.022.006-.022.006-.022.004-.022.004-.021.001-.021.001-.021v-4.127l-.077.055-.08.053-.083.054-.085.053-.087.052-.09.052-.093.051-.095.05-.097.05-.1.049-.102.049-.105.048-.106.047-.109.047-.111.046-.114.045-.115.045-.118.044-.12.043-.122.042-.124.042-.126.041-.128.04-.13.04-.132.038-.134.038-.135.037-.138.037-.139.035-.142.035-.143.034-.144.033-.147.032-.148.031-.15.03-.151.03-.153.029-.154.027-.156.027-.158.026-.159.025-.161.024-.162.023-.163.022-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.011-.178.01-.179.008-.179.008-.181.006-.182.005-.182.004-.184.003-.184.002h-.37l-.184-.002-.184-.003-.182-.004-.182-.005-.181-.006-.179-.008-.179-.008-.178-.01-.176-.011-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.022-.162-.023-.161-.024-.159-.025-.157-.026-.156-.027-.155-.027-.153-.029-.151-.03-.15-.03-.148-.031-.146-.032-.145-.033-.143-.034-.141-.035-.14-.035-.137-.037-.136-.037-.134-.038-.132-.038-.13-.04-.128-.04-.126-.041-.124-.042-.122-.042-.12-.044-.117-.043-.116-.045-.113-.045-.112-.046-.109-.047-.106-.047-.105-.048-.102-.049-.1-.049-.097-.05-.095-.05-.093-.052-.09-.051-.087-.052-.085-.053-.083-.054-.08-.054-.077-.054v4.127zm0-5.654v.011l.001.021.003.021.004.021.005.022.006.022.007.022.009.022.01.022.011.023.012.023.013.023.015.024.016.023.017.024.018.024.019.024.021.024.022.024.023.025.024.024.052.05.056.05.061.05.066.051.07.051.075.052.079.051.084.052.088.052.092.052.097.052.102.052.105.052.11.051.114.051.119.052.123.05.127.051.131.05.135.049.139.049.144.048.147.048.152.047.155.046.16.045.163.045.167.044.171.042.176.042.178.04.183.04.187.038.19.037.194.036.197.034.202.033.204.032.209.03.212.028.216.027.219.025.222.024.226.022.23.02.233.018.236.016.24.014.243.012.246.01.249.008.253.006.256.003.259.001.26-.001.257-.003.254-.006.25-.008.247-.01.244-.012.241-.015.237-.016.233-.018.231-.02.226-.022.224-.024.22-.025.216-.027.212-.029.21-.03.205-.032.202-.033.198-.035.194-.036.191-.037.187-.039.183-.039.179-.041.175-.042.172-.043.168-.044.163-.045.16-.045.155-.047.152-.047.148-.048.143-.048.139-.05.136-.049.131-.05.126-.051.123-.051.118-.051.114-.052.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.051.07-.052.065-.051.06-.05.056-.051.051-.049.023-.025.023-.024.021-.025.02-.024.019-.024.018-.024.017-.024.015-.023.014-.023.013-.024.012-.022.01-.023.01-.023.008-.022.006-.022.006-.022.004-.021.004-.022.001-.021.001-.021v-4.139l-.077.054-.08.054-.083.054-.085.052-.087.053-.09.051-.093.051-.095.051-.097.05-.1.049-.102.049-.105.048-.106.047-.109.047-.111.046-.114.045-.115.044-.118.044-.12.044-.122.042-.124.042-.126.041-.128.04-.13.039-.132.039-.134.038-.135.037-.138.036-.139.036-.142.035-.143.033-.144.033-.147.033-.148.031-.15.03-.151.03-.153.028-.154.028-.156.027-.158.026-.159.025-.161.024-.162.023-.163.022-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.011-.178.009-.179.009-.179.007-.181.007-.182.005-.182.004-.184.003-.184.002h-.37l-.184-.002-.184-.003-.182-.004-.182-.005-.181-.007-.179-.007-.179-.009-.178-.009-.176-.011-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.022-.162-.023-.161-.024-.159-.025-.157-.026-.156-.027-.155-.028-.153-.028-.151-.03-.15-.03-.148-.031-.146-.033-.145-.033-.143-.033-.141-.035-.14-.036-.137-.036-.136-.037-.134-.038-.132-.039-.13-.039-.128-.04-.126-.041-.124-.042-.122-.043-.12-.043-.117-.044-.116-.044-.113-.046-.112-.046-.109-.046-.106-.047-.105-.048-.102-.049-.1-.049-.097-.05-.095-.051-.093-.051-.09-.051-.087-.053-.085-.052-.083-.054-.08-.054-.077-.054v4.139zm0-5.666v.011l.001.02.003.022.004.021.005.022.006.021.007.022.009.023.01.022.011.023.012.023.013.023.015.023.016.024.017.024.018.023.019.024.021.025.022.024.023.024.024.025.052.05.056.05.061.05.066.051.07.051.075.052.079.051.084.052.088.052.092.052.097.052.102.052.105.051.11.052.114.051.119.051.123.051.127.05.131.05.135.05.139.049.144.048.147.048.152.047.155.046.16.045.163.045.167.043.171.043.176.042.178.04.183.04.187.038.19.037.194.036.197.034.202.033.204.032.209.03.212.028.216.027.219.025.222.024.226.021.23.02.233.018.236.017.24.014.243.012.246.01.249.008.253.006.256.003.259.001.26-.001.257-.003.254-.006.25-.008.247-.01.244-.013.241-.014.237-.016.233-.018.231-.02.226-.022.224-.024.22-.025.216-.027.212-.029.21-.03.205-.032.202-.033.198-.035.194-.036.191-.037.187-.039.183-.039.179-.041.175-.042.172-.043.168-.044.163-.045.16-.045.155-.047.152-.047.148-.048.143-.049.139-.049.136-.049.131-.051.126-.05.123-.051.118-.052.114-.051.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.052.07-.051.065-.051.06-.051.056-.05.051-.049.023-.025.023-.025.021-.024.02-.024.019-.024.018-.024.017-.024.015-.023.014-.024.013-.023.012-.023.01-.022.01-.023.008-.022.006-.022.006-.022.004-.022.004-.021.001-.021.001-.021v-4.153l-.077.054-.08.054-.083.053-.085.053-.087.053-.09.051-.093.051-.095.051-.097.05-.1.049-.102.048-.105.048-.106.048-.109.046-.111.046-.114.046-.115.044-.118.044-.12.043-.122.043-.124.042-.126.041-.128.04-.13.039-.132.039-.134.038-.135.037-.138.036-.139.036-.142.034-.143.034-.144.033-.147.032-.148.032-.15.03-.151.03-.153.028-.154.028-.156.027-.158.026-.159.024-.161.024-.162.023-.163.023-.165.021-.166.02-.167.019-.169.018-.169.017-.171.016-.173.015-.173.014-.175.013-.175.012-.177.01-.178.01-.179.009-.179.007-.181.006-.182.006-.182.004-.184.003-.184.001-.185.001-.185-.001-.184-.001-.184-.003-.182-.004-.182-.006-.181-.006-.179-.007-.179-.009-.178-.01-.176-.01-.176-.012-.175-.013-.173-.014-.172-.015-.171-.016-.17-.017-.169-.018-.167-.019-.166-.02-.165-.021-.163-.023-.162-.023-.161-.024-.159-.024-.157-.026-.156-.027-.155-.028-.153-.028-.151-.03-.15-.03-.148-.032-.146-.032-.145-.033-.143-.034-.141-.034-.14-.036-.137-.036-.136-.037-.134-.038-.132-.039-.13-.039-.128-.041-.126-.041-.124-.041-.122-.043-.12-.043-.117-.044-.116-.044-.113-.046-.112-.046-.109-.046-.106-.048-.105-.048-.102-.048-.1-.05-.097-.049-.095-.051-.093-.051-.09-.052-.087-.052-.085-.053-.083-.053-.08-.054-.077-.054v4.153zm8.74-8.179l-.257.004-.254.005-.25.008-.247.011-.244.012-.241.014-.237.016-.233.018-.231.021-.226.022-.224.023-.22.026-.216.027-.212.028-.21.031-.205.032-.202.033-.198.034-.194.036-.191.038-.187.038-.183.04-.179.041-.175.042-.172.043-.168.043-.163.045-.16.046-.155.046-.152.048-.148.048-.143.048-.139.049-.136.05-.131.05-.126.051-.123.051-.118.051-.114.052-.11.052-.106.052-.101.052-.096.052-.092.052-.088.052-.083.052-.079.052-.074.051-.07.052-.065.051-.06.05-.056.05-.051.05-.023.025-.023.024-.021.024-.02.025-.019.024-.018.024-.017.023-.015.024-.014.023-.013.023-.012.023-.01.023-.01.022-.008.022-.006.023-.006.021-.004.022-.004.021-.001.021-.001.021.001.021.001.021.004.021.004.022.006.021.006.023.008.022.01.022.01.023.012.023.013.023.014.023.015.024.017.023.018.024.019.024.02.025.021.024.023.024.023.025.051.05.056.05.06.05.065.051.07.052.074.051.079.052.083.052.088.052.092.052.096.052.101.052.106.052.11.052.114.052.118.051.123.051.126.051.131.05.136.05.139.049.143.048.148.048.152.048.155.046.16.046.163.045.168.043.172.043.175.042.179.041.183.04.187.038.191.038.194.036.198.034.202.033.205.032.21.031.212.028.216.027.22.026.224.023.226.022.231.021.233.018.237.016.241.014.244.012.247.011.25.008.254.005.257.004.26.001.26-.001.257-.004.254-.005.25-.008.247-.011.244-.012.241-.014.237-.016.233-.018.231-.021.226-.022.224-.023.22-.026.216-.027.212-.028.21-.031.205-.032.202-.033.198-.034.194-.036.191-.038.187-.038.183-.04.179-.041.175-.042.172-.043.168-.043.163-.045.16-.046.155-.046.152-.048.148-.048.143-.048.139-.049.136-.05.131-.05.126-.051.123-.051.118-.051.114-.052.11-.052.106-.052.101-.052.096-.052.092-.052.088-.052.083-.052.079-.052.074-.051.07-.052.065-.051.06-.05.056-.05.051-.05.023-.025.023-.024.021-.024.02-.025.019-.024.018-.024.017-.023.015-.024.014-.023.013-.023.012-.023.01-.023.01-.022.008-.022.006-.023.006-.021.004-.022.004-.021.001-.021.001-.021-.001-.021-.001-.021-.004-.021-.004-.022-.006-.021-.006-.023-.008-.022-.01-.022-.01-.023-.012-.023-.013-.023-.014-.023-.015-.024-.017-.023-.018-.024-.019-.024-.02-.025-.021-.024-.023-.024-.023-.025-.051-.05-.056-.05-.06-.05-.065-.051-.07-.052-.074-.051-.079-.052-.083-.052-.088-.052-.092-.052-.096-.052-.101-.052-.106-.052-.11-.052-.114-.052-.118-.051-.123-.051-.126-.051-.131-.05-.136-.05-.139-.049-.143-.048-.148-.048-.152-.048-.155-.046-.16-.046-.163-.045-.168-.043-.172-.043-.175-.042-.179-.041-.183-.04-.187-.038-.191-.038-.194-.036-.198-.034-.202-.033-.205-.032-.21-.031-.212-.028-.216-.027-.22-.026-.224-.023-.226-.022-.231-.021-.233-.018-.237-.016-.241-.014-.244-.012-.247-.011-.25-.008-.254-.005-.257-.004-.26-.001-.26.001z"/></symbol></defs><defs><symbol id="diagram-svg-3-clock" width="24" height="24"><path transform="scale(.5)" d="M12 2c5.514 0 10 4.486 10 10s-4.486 10-10 10-10-4.486-10-10 4.486-10 10-10zm0-2c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm5.848 12.459c.202.038.202.333.001.372-1.907.361-6.045 1.111-6.547 1.111-.719 0-1.301-.582-1.301-1.301 0-.512.77-5.447 1.125-7.445.034-.192.312-.181.343.014l.985 6.238 5.394 1.011z"/></symbol></defs><defs><marker id="diagram-svg-3-arrowhead" refX="7.9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M -1 0 L 10 5 L 0 10 z"/></marker></defs><defs><marker id="diagram-svg-3-crosshead" markerWidth="15" markerHeight="8" orient="auto" refX="4" refY="4.5"><path fill="none" stroke="#000000" stroke-width="1pt" d="M 1,2 L 6,7 M 6,2 L 1,7" style="stroke-dasharray: 0, 0;"/></marker></defs><defs><marker id="diagram-svg-3-filled-head" refX="15.5" refY="7" markerWidth="20" markerHeight="28" orient="auto"><path d="M 18,7 L9,13 L14,7 L9,1 Z"/></marker></defs><defs><marker id="diagram-svg-3-sequencenumber" refX="15" refY="15" markerWidth="60" markerHeight="40" orient="auto"><circle cx="15" cy="15" r="6"/></marker></defs><defs><marker id="diagram-svg-3-solidTopArrowHead" refX="7.9" refY="7.25" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 0 0 L 10 8 L 0 8 z"/></marker></defs><defs><marker id="diagram-svg-3-solidBottomArrowHead" refX="7.9" refY="0.75" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 0 0 L 10 0 L 0 8 z"/></marker></defs><defs><marker id="diagram-svg-3-stickTopArrowHead" refX="7.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 0 0 L 7 7" stroke="black" stroke-width="1.5" fill="none"/></marker></defs><defs><marker id="diagram-svg-3-stickBottomArrowHead" refX="7.5" refY="0" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M 0 7 L 7 0" stroke="black" stroke-width="1.5" fill="none"/></marker></defs><g class="actor-man actor-top" name="Operator" data-et="participant" data-type="actor" data-id="Operator" style="stroke: var(--d-node-stroke);"><line id="actor-man-torso0" x1="75" y1="25" x2="75" y2="45"/><line id="actor-man-arms0" x1="57" y1="33" x2="93" y2="33"/><line x1="57" y1="60" x2="75" y2="45"/><line x1="75" y1="45" x2="91" y2="60"/><circle cx="75" cy="10" r="15" width="150" height="65"/><text x="75" y="67.5" dominant-baseline="central" alignment-baseline="central" class="actor actor-man" style="text-anchor: middle; font-size: 16px; font-weight: 400; font-family: Arial, &quot;Liberation Sans&quot;, Helvetica, sans-serif;"><tspan x="75" dy="0">Operator</tspan></text></g><text x="173" y="80" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: Arial, &quot;Liberation Sans&quot;, Helvetica, sans-serif; font-size: 16px; font-weight: 400;">run keylight-matter-bridge</text><line x1="76" y1="109" x2="269" y2="109" class="messageLine0" data-et="message" data-id="i0" data-from="Operator" data-to="Main" stroke-width="2" stroke="none" marker-end="url(#diagram-svg-3-arrowhead)" style="fill: none;"/><text x="176" y="124" text-anchor="middle" dominant-baseline="middle" alignment-baseline="middle" class="messageText" dy="1em" style="font-family: Arial, &quot;Liberation Sans&quot;, Helvetica, sans-serif; font-size: 16px; font-weight: 400;">name and version, exit 0</text><line x1="272" y1="153" x2="79" y2="153" class="messageLine1" data-et="message" data-id="i1" data-from="Main" data-to="Operator" stroke-width="2" stroke="none" marker-end="url(#diagram-svg-3-arrowhead)" style="stroke-dasharray: 3, 3; fill: none;"/></svg></div>
+<figcaption class="title-block">
+<ul class="legend" aria-label="Legend"><li><svg class="swatch sw-person" viewBox="0 0 32 18" aria-hidden="true"><rect x="1" y="2" width="30" height="14" rx="7"/></svg>Person or agent</li><li><svg class="swatch sw-module" viewBox="0 0 32 18" aria-hidden="true"><rect x="1" y="2" width="30" height="14" rx="2"/></svg>Participant</li><li><svg class="swatch sw-edge sw-edge-solid" viewBox="0 0 32 18" aria-hidden="true"><path class="sw-line" d="M2 9 H26"/><path class="sw-head" d="M24 5 l6 4 l-6 4 z"/></svg>Call</li><li><svg class="swatch sw-edge sw-edge-dashed" viewBox="0 0 32 18" aria-hidden="true"><path class="sw-line" d="M2 9 H26"/><path class="sw-head" d="M24 5 l6 4 l-6 4 z"/></svg>Reply</li></ul>
+<div class="title-cell"><span class="view-name">Runtime view</span><span class="diagram-title">Starting the scaffold binary</span>
+<button type="button" class="size-toggle" hidden>Show actual size</button></div>
+</figcaption>
+</figure>
+</section>
+<section id="tests-and-quality-gates">
+<h2>Tests and quality gates</h2>
+<p><code>tests/cli.rs</code> runs the compiled binary as a black box. Unit tests will sit next
+to the code they test. Every change passes rustfmt, Clippy, the tests,
+cargo-machete, coverage with a CRAP threshold and mutation testing on the
+changed code (<a href="adr/0004-quality-gates.md">ADR 0004</a>); CI runs the same gates.</p>
+
+</section>
+<section id="decisions">
+<h2>Decisions</h2>
+<p>The <a href="adr/README.md">ADR index</a> lists the decisions behind this design.</p>
+
+</section>
+</main>
+<footer class="colophon">Generated from <a href="architecture.md">architecture.md</a>. Edit the Markdown and rebuild this page instead of changing it.</footer>
+</div>
+<script>
+// Diagrams scale down to fit the sheet. When that shrinks a diagram, a
+// button switches between the fitted view and its actual size.
+for (const sheet of document.querySelectorAll(".sheet")) {
+	const canvas = sheet.querySelector(".sheet-canvas");
+	const button = sheet.querySelector(".size-toggle");
+	const svg = canvas?.querySelector("svg");
+	const natural = Number(canvas?.dataset.naturalWidth ?? 0);
+	if (!canvas || !button || !svg || !natural) continue;
+	// Mermaid caps the width inline, so the toggle has to set it inline too.
+	const fittedMaxWidth = svg.style.maxWidth;
+	const update = () => {
+		const shrunk = natural > canvas.clientWidth - 48;
+		button.hidden = !shrunk && !sheet.classList.contains("actual-size");
+	};
+	button.addEventListener("click", () => {
+		const actual = sheet.classList.toggle("actual-size");
+		svg.style.maxWidth = actual ? "none" : fittedMaxWidth;
+		svg.style.width = actual ? `${natural}px` : "";
+		button.textContent = actual ? "Fit to page" : "Show actual size";
+		button.setAttribute("aria-pressed", String(actual));
+	});
+	new ResizeObserver(update).observe(canvas);
+}
+
+</script>
+</body>
+</html>

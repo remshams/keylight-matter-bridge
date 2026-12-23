@@ -1,0 +1,22 @@
+[Unit]
+Description=Elgato Key Lights in Apple Home
+Wants=network-online.target
+After=network-online.target avahi-daemon.service
+# The drive with the bridge may be mounted long after the boot, so never give up.
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+ExecStart=@ROOT@/bin/keylight-matter-bridge
+Environment=KEYLIGHT_BRIDGE_STORAGE=@ROOT@/storage
+EnvironmentFile=-@ROOT@/bridge.env
+Restart=always
+# Longer than the check in install.sh, which would otherwise see the second try as running.
+RestartSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=@ROOT@/storage
+
+[Install]
+WantedBy=multi-user.target

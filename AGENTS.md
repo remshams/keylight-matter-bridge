@@ -2,9 +2,7 @@
 
 keylight-matter-bridge is a Rust Matter bridge that exposes Elgato Key Lights to Apple
 Home. It is meant to run in the background as a systemd service on a small
-aarch64 Linux server on the home network. The project is a scaffold:
-the binary builds and passes the quality gates, but the bridge is not
-implemented yet.
+aarch64 Linux server on the home network.
 
 A TypeScript proof of concept with matter.js, which is not published, showed that
 the setup works with Apple Home.
@@ -16,7 +14,8 @@ tests, docs, commit messages, issues or pull requests:
 
 - host names, user names, paths, IP addresses or network names of real machines
 - names, MAC addresses or serial numbers of real lights
-- pairing codes, pairing storage or logs of a real installation
+- pairing codes, pairing storage or logs of a real installation. With `RUST_LOG=debug`,
+  rs-matter also logs the keys that Home trusts.
 
 Use made-up lights in tests and examples, with addresses from `192.0.2.0/24` or
 loopback and MAC addresses that start with `02:00:00`. Settings of a real server
@@ -35,10 +34,20 @@ to add or supersede a record. `architecture.html` is generated from
 
 - Always apply the `unslop` skill when writing or editing any text (responses, code comments, docs, commit messages, etc.)
 
+## Running the bridge
+
+- The settings are environment variables, see `src/config.rs`.
+- The bridge logs its pairing code while it is not paired. Pairing is possible for 15
+  minutes after a start, so restart the bridge to pair later or to pair it again after
+  it was removed from Home.
+- On a machine in the same network as real lights, put a stub `avahi-browse` first on the
+  `PATH`, as `tests/support/bridge.rs` does. Otherwise the bridge talks to them.
+
 ## Domain language
 
 The Key Lights own their state; Matter and Apple Home define how it is exposed.
-The bridge translates between the two and owns only its pairing data.
+The bridge translates between the two and owns only its pairing data and the list
+of lights it knows.
 
 - Use the project's ubiquitous language and the same word in code, docs, logs
   and conversation:
@@ -49,6 +58,9 @@ The bridge translates between the two and owns only its pairing data.
   - **Color temperature**: in mireds, the unit both the light (143 to 344) and
     Matter use.
   - **Discovery**: finding lights on the network through mDNS (`_elg._tcp`).
+  - **Known light**: a light the bridge has seen before. It keeps its place in Home
+    while it is switched off.
+  - **Reachable**: the light answers its HTTP API.
   - **Pairing**: commissioning the bridge into Apple Home.
 - Organize code by feature, such as discovery, the light API, the Matter bridge
   or syncing state, not by layer. Code that several features share stays in
@@ -86,6 +98,19 @@ It runs `cargo fmt --check`.
 
 - Write E2E tests as black-box tests. Drive the application only through its public interface (CLI, HTTP API, or UI) and assert only on externally observable results such as output, exit codes, responses, persisted files, or rendered UI.
 - Do not import internal modules, call internal functions, mock internal components, or inspect internal state from E2E tests. Set up preconditions through the public interface where possible. Test harness code that starts real external dependencies (servers, databases, proxies) is fine.
+
+- `tests/support` holds the fake lights, the fake network and the Matter controller
+  that stands in for Apple Home. Wait for a result with `until`, never with a fixed
+  sleep. Keep the tests fast: mutation testing runs them for every mutant.
+
+## Property tests
+
+- Use a proptest property for a rule that holds for all inputs or any order of
+  events, and an example test for a single case.
+- Every run uses the same inputs, see `.cargo/config.toml`. When a property fails, add
+  the failing input as an example test and fix the code. Don't commit regression files.
+- Remove example tests that a property covers completely.
+- Keep properties free of files and sockets, so they stay fast.
 
 ## GitHub issues
 

@@ -40,4 +40,5 @@ existing module belong in commits and code review.
 | [0008](0008-the-light-owns-its-state.md) | The light owns its state | Accepted |
 | [0009](0009-remember-lights-and-restart-for-new-ones.md) | Remember lights and restart for new ones | Accepted |
 | [0010](0010-advertise-370-mireds-for-adaptive-lighting.md) | Advertise 370 mireds for Adaptive Lighting | Accepted |
-| [0011](0011-build-on-the-server-in-a-container.md) | Build on the server in a container | Accepted |
+| [0011](0011-build-on-the-server-in-a-container.md) | Build on the server in a container | Superseded by ADR 0012 |
+| [0012](0012-build-a-static-binary-off-the-server.md) | Build a static binary off the server | Accepted |

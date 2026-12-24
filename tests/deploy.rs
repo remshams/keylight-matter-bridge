@@ -15,8 +15,10 @@ const PROGRAMS: [(&str, &str); 6] = [
         r#"[ "$1 $2" = "-o BatchMode=yes" ] || exit 9; shift 3; eval "$*""#,
     ),
     (
-        "docker",
-        r#"mkdir -p "$ROOT/build/target/release"; echo built > "$ROOT/build/target/release/keylight-matter-bridge""#,
+        "cargo",
+        r#"case "$*" in *aarch64-unknown-linux-musl*) ;; *) exit 9 ;; esac
+folder=target/aarch64-unknown-linux-musl/release
+mkdir -p "$folder"; echo built > "$folder/keylight-matter-bridge""#,
     ),
     ("avahi-browse", "exit 9"),
     ("sleep", "exit 0"),
@@ -30,9 +32,6 @@ const PROGRAMS: [(&str, &str); 6] = [
 [ "$1" != is-active ] || [ "$(readlink "$ROOT/bin/keylight-matter-bridge")" = "$RUNS" ]"#,
     ),
 ];
-
-/// When the deployed commit was made.
-const LONG_AGO: &str = "2001-01-01T00:00:00Z";
 
 struct Server {
     folder: TempDir,
@@ -54,6 +53,11 @@ impl Server {
             fs::copy(file.path(), checkout.join(file.file_name())).unwrap();
         }
         let server = Self { folder };
+        fs::write(
+            server.folder.path().join("checkout/.gitignore"),
+            "/target\n",
+        )
+        .unwrap();
         server.git(&["init", "--quiet"]);
         server.git(&["add", "."]);
         server.git(&["commit", "--quiet", "--message", "test"]);
@@ -68,7 +72,6 @@ impl Server {
             .current_dir(self.folder.path().join("checkout"))
             .env_remove("GIT_DIR")
             .env_remove("GIT_INDEX_FILE")
-            .env("GIT_COMMITTER_DATE", LONG_AGO)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .output()
             .unwrap();
@@ -113,9 +116,8 @@ fn a_deployment_starts_the_new_binary_as_a_service() {
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(server.current(), Path::new(&server.candidate()));
-    let source = fs::metadata(server.root().join("build/source/deploy/install.sh")).unwrap();
-    let age = source.modified().unwrap().elapsed().unwrap();
-    assert!(age.as_secs() < 3600, "cargo would not build it again");
+    let installed = server.root().join("bin").join(server.candidate());
+    assert_eq!(fs::read_to_string(installed).unwrap(), "built\n");
     let unit = fs::read_to_string(server.root().join("unit")).unwrap();
     let root = server.root().display().to_string();
     assert!(unit.contains(&format!("ExecStart={root}/bin/keylight-matter-bridge\n")));
@@ -141,4 +143,16 @@ fn a_binary_that_does_not_run_is_replaced_by_the_previous_one() {
         log.contains("keylight-matter-bridge-old is running again"),
         "{log}"
     );
+}
+
+#[test]
+fn uncommitted_changes_are_not_deployed() {
+    let server = Server::new();
+    let unit = "checkout/deploy/keylight-matter-bridge.service";
+    fs::write(server.folder.path().join(unit), "changed").unwrap();
+
+    let output = server.deploy(&server.candidate());
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(fs::read_dir(server.root()).unwrap().count(), 0);
 }

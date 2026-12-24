@@ -1,32 +1,23 @@
 #!/usr/bin/env bash
-# Runs on the server, started by deploy.sh: builds the uploaded source, switches the
-# service to the new binary, and goes back to the previous one if that does not run.
+# Runs on the server, started by deploy.sh: switches the service to the uploaded binary and
+# goes back to the previous one if that does not run.
 set -euo pipefail
 
 root=$1
-revision=$2
+version=$2
 name=keylight-matter-bridge
 service=$name.service
-build=$root/build
+upload=$root/upload
 current=$root/bin/$name
-candidate=$name-${revision:0:7}
+candidate=$name-$version
 
-for tool in docker avahi-browse; do
-    if ! command -v "$tool" >/dev/null; then
-        echo "The server needs $tool" >&2
-        exit 1
-    fi
-done
+if ! command -v avahi-browse >/dev/null; then
+    echo "The server needs avahi-browse" >&2
+    exit 1
+fi
 
-mkdir -p "$root/bin" "$root/storage" "$build/cargo-home" "$build/target"
-
-# Debian 12 on both sides, so that the binary finds the C library it was built for.
-docker run --rm --user "$(id -u):$(id -g)" \
-    -v "$build/source:/source:ro" -w /source \
-    -v "$build/cargo-home:/cargo-home" -e CARGO_HOME=/cargo-home \
-    -v "$build/target:/target" -e CARGO_TARGET_DIR=/target \
-    rust:1-bookworm cargo build --release --locked
-install -m 0755 "$build/target/release/$name" "$root/bin/$candidate"
+mkdir -p "$root/bin" "$root/storage"
+install -m 0755 "$upload/$name" "$root/bin/$candidate"
 
 start() {
     # The bridge looks for lights for up to ten seconds before it opens its port. If it
@@ -37,7 +28,7 @@ start() {
         systemctl is-active --quiet "$service"
 }
 
-sed -e "s|@ROOT@|$root|g" -e "s|@USER@|$(id -un)|g" "$build/source/deploy/$service" |
+sed -e "s|@ROOT@|$root|g" -e "s|@USER@|$(id -un)|g" "$upload/$service" |
     sudo -n tee "/etc/systemd/system/$service" >/dev/null
 sudo -n systemctl daemon-reload
 

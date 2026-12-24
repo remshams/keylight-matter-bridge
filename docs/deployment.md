@@ -1,33 +1,36 @@
 # Deploy the bridge
 
-`deploy/deploy.sh` builds a commit on the server and runs it there as a systemd
-service. Run it from a checkout on your workstation:
+`deploy/deploy.sh` builds the bridge on your workstation and runs it on the server as a
+systemd service. Run it from a checkout:
 
 ```sh
-deploy/deploy.sh HOST ROOT [REVISION]
+rustup target add aarch64-unknown-linux-musl # once
+deploy/deploy.sh HOST ROOT
 ```
 
 `HOST` is the SSH destination and `ROOT` an absolute folder on the server, which holds
-everything the bridge needs. Only committed work is deployed, `HEAD` by default.
+everything the bridge needs. The script deploys the commit that is checked out and refuses
+uncommitted changes.
 
 ## What the server needs
 
-- Debian 12, IPv6, and the same network as the lights and the home hub
+- an aarch64 processor, Linux with systemd, IPv6, and the same network as the lights and the home hub
 - SSH access without a password prompt, and `sudo` without one for that user
-- Docker for that user, to build the binary. The bridge itself runs without Docker.
 - the packages `avahi-daemon` and `avahi-utils`
 - UDP ports 5540 (Matter) and 5353 (mDNS) open for the local network
 
 ## What the script does
 
-1. It uploads the commit to `ROOT/build/source` and builds it in a Rust container.
-   Later builds reuse the caches in `ROOT/build`.
+1. It builds a binary that needs no libraries on the server and copies it to
+   `ROOT/upload`. Never build on the server: the compiler can take 5 GB of memory, which
+   stops other services on a small machine.
 2. It installs the binary as `ROOT/bin/keylight-matter-bridge-<commit>` and points the
    link `ROOT/bin/keylight-matter-bridge` at it.
 3. It writes the unit `keylight-matter-bridge.service` and restarts the service, which
    runs as the SSH user.
 4. If the new binary isn't running after 15 seconds, it goes back to the previous
-   one and ends with an error. Run the script with an older commit to go back later.
+   one and ends with an error. Older binaries stay in `ROOT/bin`. To go back later, point
+   the link at one of them and restart the service.
 
 `ROOT/storage` holds the pairing data and the known lights. Deployments don't touch it.
 To start over and pair the bridge again, stop the service, delete the contents of the

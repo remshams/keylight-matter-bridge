@@ -1,27 +1,33 @@
 #!/usr/bin/env bash
-# Builds a revision on the server and runs it there as a systemd service.
+# Builds the bridge on this machine and runs it on the server as a systemd service.
 # See docs/deployment.md.
 set -euo pipefail
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
-    echo "usage: deploy/deploy.sh HOST ROOT [REVISION]" >&2
+if [[ $# -ne 2 ]]; then
+    echo "usage: deploy/deploy.sh HOST ROOT" >&2
     exit 2
 fi
 host=$1
 root=${2%/}
+target=aarch64-unknown-linux-musl
 cd "$(dirname "$0")/.."
-revision=$(git rev-parse --verify "${3:-HEAD}^{commit}")
+# The version names the binary to go back to, so it has to stand for one state of the code.
+if ! git diff --quiet HEAD; then
+    echo "Commit your changes first" >&2
+    exit 1
+fi
+version=$(git rev-parse --short=7 HEAD)
 
 # Quotes the arguments for the shell on the server.
 on_server() {
     ssh -o BatchMode=yes "$host" "$(printf '%q ' "$@")"
 }
 
-echo "Deploying ${revision:0:7} to $host"
-source=$root/build/source
-on_server rm -rf "$source"
-on_server mkdir -p "$source"
-# With --touch the files are newer than the last build. Cargo would take the older times of
-# the commit as unchanged and keep the binary of another commit.
-git archive "$revision" | on_server tar -x --touch -C "$source"
-on_server bash "$source/deploy/install.sh" "$root" "$revision"
+cargo build --release --locked --target "$target" --target-dir target
+
+echo "Deploying $version to $host"
+upload=$root/upload
+on_server mkdir -p "$upload"
+tar -c -C deploy install.sh keylight-matter-bridge.service \
+    -C "../target/$target/release" keylight-matter-bridge | on_server tar -x -C "$upload"
+on_server bash "$upload/install.sh" "$root" "$version"

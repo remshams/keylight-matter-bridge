@@ -2,3 +2,8 @@
 # Property tests use the same inputs in every run, so a failure is always reproducible.
 PROPTEST_RNG_SEED = "20261223"
 PROPTEST_DISABLE_FAILURE_PERSISTENCE = "1"
+
+# The server's target. The binary contains everything it needs, and the linker that comes
+# with Rust can build it on any machine.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"

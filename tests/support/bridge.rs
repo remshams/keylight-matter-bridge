@@ -113,6 +113,7 @@ fn run(folder: &TempDir, port: u16, log: &Arc<Mutex<String>>) -> Child {
     let path = std::env::var("PATH").unwrap();
     let mut process = Command::new(env!("CARGO_BIN_EXE_keylight-matter-bridge"))
         .env("PATH", format!("{}:{path}", folder.path().display()))
+        .env_remove("RUST_LOG")
         .env("KEYLIGHT_BRIDGE_STORAGE", folder.path().join("storage"))
         .env("KEYLIGHT_BRIDGE_PORT", port.to_string())
         .env("KEYLIGHT_BRIDGE_READ_INTERVAL_MS", "100")

@@ -2,6 +2,8 @@
 
 mod support;
 
+use std::time::Duration;
+
 use rs_matter::dm::clusters::app::on_off::OnOffClient;
 use rs_matter::dm::clusters::decl::basic_information::BasicInformationClient;
 use rs_matter::dm::clusters::decl::bridged_device_basic_information::BridgedDeviceBasicInformationClient;
@@ -178,6 +180,39 @@ fn home_shows_what_happens_to_the_light_elsewhere() {
         };
         until(async || shown(home, FIRST).await == after).await;
         assert_eq!(light.take_writes(), [] as [serde_json::Value; 0]);
+    });
+}
+
+#[test]
+fn the_log_shows_switching_but_no_fades() {
+    let light = FakeLight::new(1);
+    pair(&mut Bridge::start(&[&light]), async |home, bridge| {
+        set_mireds(home, FIRST, 300).await;
+        until(async || light.state() == state(1, 40, 300)).await;
+        light.set(1, 80, 250);
+        until(async || shown(home, FIRST).await.mireds == 250).await;
+        switch(home, FIRST, false).await;
+        until(async || bridge.log().contains(": set to off")).await;
+
+        assert!(!bridge.log().contains("mireds"), "{}", bridge.log());
+        assert!(!bridge.log().contains(": 80 %"), "{}", bridge.log());
+    });
+}
+
+#[test]
+fn the_log_shows_failed_switching_but_no_failed_fades_of_an_unreachable_light() {
+    let light = FakeLight::new(1);
+    pair(&mut Bridge::start(&[&light]), async |home, bridge| {
+        light.plug_in(false);
+        until(async || !reachable(home, FIRST).await).await;
+
+        set_mireds(home, FIRST, 300).await;
+        // Otherwise the bridge puts both changes into one request.
+        std::thread::sleep(Duration::from_millis(500));
+        switch(home, FIRST, false).await;
+
+        until(async || bridge.log().contains("could not set it to off")).await;
+        assert!(!bridge.log().contains("mireds"), "{}", bridge.log());
     });
 }
 

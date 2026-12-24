@@ -43,6 +43,19 @@ example `KEYLIGHT_BRIDGE_PORT=5541`, and restart the service. The names are in
 `src/config.rs`. Only the storage folder is fixed, because the service can't write anywhere
 else.
 
+## Log
+
+`journalctl -u keylight-matter-bridge` shows when a light goes on or off, appears or
+disappears, and what went wrong. To see every change of brightness and color too, add this
+line to `ROOT/bridge.env` and restart the service:
+
+```sh
+RUST_LOG=info,keylight_matter_bridge=debug,rs_matter=warn,rs_matter_node=info
+```
+
+systemd deletes the oldest entries of all services once its log reaches a limit, by default
+10 % of the disk and at most 4 GB.
+
 ## Pair with Apple Home
 
 1. Restart the service, which allows pairing for 15 minutes:

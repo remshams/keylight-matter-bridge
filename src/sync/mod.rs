@@ -11,11 +11,15 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use async_channel::{Receiver, Sender};
-use log::{debug, info, warn};
+use log::{Level, debug, log, warn};
 
 use crate::light::{LightChange, LightState};
 use agreement::{Agreement, Job, News, Next, Revision};
 pub use agreement::{Aspect, Reachability};
+
+/// How important changes of brightness and color are in the log. A fade makes many of them,
+/// and Adaptive Lighting changes the color all day.
+const FADING: Level = Level::Debug;
 
 /// How to talk to a light.
 pub trait Connection {
@@ -99,8 +103,16 @@ impl LightSync {
         };
         for aspect in news {
             self.show(aspect);
-            info!("{}: {}", self.shared.name, self.describe(aspect));
+            self.log_news(aspect);
         }
+    }
+
+    fn log_news(&self, aspect: Aspect) {
+        let level = match aspect {
+            Aspect::Power | Aspect::Reachability => Level::Info,
+            Aspect::Brightness | Aspect::Temperature => FADING,
+        };
+        log!(level, "{}: {}", self.shared.name, self.describe(aspect));
     }
 
     fn blink(&self, light: &impl Connection) -> News {
@@ -114,11 +126,18 @@ impl LightSync {
         let name = &self.shared.name;
         match light.write(change) {
             Ok(()) => {
-                info!("{name}: set to {change}");
+                let level = change.power.map_or(FADING, |_| Level::Info);
+                log!(level, "{name}: set to {change}");
                 self.agreement().written()
             }
             Err(error) => {
-                warn!("{name}: could not set it to {change}: {error}");
+                let known = self.reachability() == Reachability::Unreachable;
+                let level = if known && change.power.is_none() {
+                    FADING
+                } else {
+                    Level::Warn
+                };
+                log!(level, "{name}: could not set it to {change}: {error}");
                 self.agreement().write_failed(Instant::now())
             }
         }

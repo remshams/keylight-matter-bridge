@@ -14,7 +14,7 @@ use async_channel::{Receiver, Sender};
 use log::{Level, debug, log, warn};
 
 use crate::light::{LightChange, LightState};
-use agreement::{Agreement, Job, News, Next, Revision};
+use agreement::{Agreement, Failure, Job, News, Next, Revision};
 pub use agreement::{Aspect, Reachability};
 
 /// How important changes of brightness and color are in the log. A fade makes many of them,
@@ -138,7 +138,9 @@ impl LightSync {
                     Level::Warn
                 };
                 log!(level, "{name}: could not set it to {change}: {error}");
-                self.agreement().write_failed(Instant::now())
+                let Failure { news, dropped } = self.agreement().write_failed(Instant::now());
+                self.log_dropped(dropped, &error);
+                news
             }
         }
     }
@@ -148,8 +150,18 @@ impl LightSync {
             Ok(state) => self.agreement().read(asked_at, state, Instant::now()),
             Err(error) => {
                 debug!("{}: no answer: {error}", self.shared.name);
-                self.agreement().read_failed(Instant::now())
+                let Failure { news, dropped } = self.agreement().read_failed(Instant::now());
+                self.log_dropped(dropped, &error);
+                news
             }
+        }
+    }
+
+    fn log_dropped(&self, dropped: Option<LightChange>, error: &impl Display) {
+        if let Some(change) = dropped {
+            let level = change.power.map_or(FADING, |_| Level::Warn);
+            let name = &self.shared.name;
+            log!(level, "{name}: dropped the change to {change}: {error}");
         }
     }
 
@@ -185,7 +197,8 @@ mod tests {
     use super::*;
     use crate::light::{Brightness, ColorTemperature, Power};
     use futures_lite::future::{block_on, poll_once};
-    use std::cell::Cell;
+    use log::{LevelFilter, Log, Metadata, Record};
+    use std::cell::{Cell, RefCell};
 
     const READ_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -194,6 +207,8 @@ mod tests {
         state: Cell<LightState>,
         in_reach: Cell<bool>,
         blinks: Cell<u32>,
+        /// What Home changes while the light gets the next request.
+        meanwhile: Cell<Option<(LightSync, LightChange)>>,
     }
 
     impl FakeLight {
@@ -206,10 +221,18 @@ mod tests {
                 }),
                 in_reach: Cell::new(true),
                 blinks: Cell::new(0),
+                meanwhile: Cell::new(None),
             }
         }
 
+        fn meanwhile(&self, sync: &LightSync, change: LightChange) {
+            self.meanwhile.set(Some((sync.clone(), change)));
+        }
+
         fn answer<T>(&self, answer: impl FnOnce() -> T) -> Result<T, &'static str> {
+            if let Some((sync, change)) = self.meanwhile.take() {
+                sync.change_from_home(change);
+            }
             if self.in_reach.get() {
                 Ok(answer())
             } else {
@@ -232,6 +255,39 @@ mod tests {
         fn identify(&self) -> Result<(), Self::Error> {
             self.answer(|| self.blinks.set(self.blinks.get() + 1))
         }
+    }
+
+    thread_local! {
+        static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Keeps the log of each test apart, because every test has a thread of its own.
+    struct TestLog;
+
+    impl Log for TestLog {
+        fn enabled(&self, _: &Metadata) -> bool {
+            true
+        }
+
+        fn log(&self, record: &Record) {
+            let line = format!("{} {}", record.level(), record.args());
+            LOG.with_borrow_mut(|log| log.push(line));
+        }
+
+        fn flush(&self) {}
+    }
+
+    /// A light that Home knows and that just went out of reach, with an empty log.
+    fn light_out_of_reach() -> (FakeLight, LightSync) {
+        let light = FakeLight::new();
+        let sync = LightSync::new("Desk", READ_INTERVAL);
+        sync.do_next_job(&light);
+        light.in_reach.set(false);
+        // Another test may have set the same logger already.
+        let _ = log::set_logger(&TestLog);
+        log::set_max_level(LevelFilter::Debug);
+        LOG.take();
+        (light, sync)
     }
 
     fn has_changed(sync: &LightSync, aspect: Aspect) -> bool {
@@ -328,5 +384,73 @@ mod tests {
         assert_eq!(sync.reachability(), Reachability::Reachable);
         assert_eq!(sync.home(), Some(light.state.get()));
         assert_eq!(light.state.get().power, Power::On);
+    }
+
+    #[test]
+    fn a_change_dropped_after_a_failed_read_is_logged_once() {
+        let (light, sync) = light_out_of_reach();
+
+        light.meanwhile(&sync, Power::Off.into());
+        sync.do_next_job(&light);
+        assert_eq!(LOG.take(), ["DEBUG Desk: no answer: out of reach"]);
+        sync.do_next_job(&light);
+        assert_eq!(
+            LOG.take(),
+            [
+                "WARN Desk: could not set it to off: out of reach",
+                "INFO Desk: does not answer",
+            ]
+        );
+
+        light.meanwhile(&sync, Power::On.into());
+        sync.do_next_job(&light);
+        assert_eq!(
+            LOG.take(),
+            [
+                "DEBUG Desk: no answer: out of reach",
+                "WARN Desk: dropped the change to on: out of reach",
+            ]
+        );
+        sync.do_next_job(&light);
+        assert_eq!(LOG.take(), ["DEBUG Desk: no answer: out of reach"]);
+    }
+
+    #[test]
+    fn a_change_dropped_after_a_failed_write_is_logged_once() {
+        let (light, sync) = light_out_of_reach();
+        sync.do_next_job(&light);
+        LOG.take();
+
+        sync.change_from_home(Brightness::clamped(50).into());
+        light.meanwhile(&sync, Power::Off.into());
+        sync.do_next_job(&light);
+
+        assert_eq!(
+            LOG.take(),
+            [
+                "WARN Desk: could not set it to 50 %: out of reach",
+                "WARN Desk: dropped the change to off: out of reach",
+                "INFO Desk: does not answer",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_dropped_fade_is_only_a_detail_in_the_log() {
+        let (light, sync) = light_out_of_reach();
+        sync.do_next_job(&light);
+        LOG.take();
+
+        light.meanwhile(&sync, Brightness::clamped(50).into());
+        sync.do_next_job(&light);
+
+        assert_eq!(
+            LOG.take(),
+            [
+                "DEBUG Desk: no answer: out of reach",
+                "DEBUG Desk: dropped the change to 50 %: out of reach",
+                "INFO Desk: does not answer",
+            ]
+        );
     }
 }

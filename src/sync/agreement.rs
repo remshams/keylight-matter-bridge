@@ -50,6 +50,14 @@ impl Aspect {
 /// What Home has to learn, because it currently shows something else.
 pub type News = Vec<Aspect>;
 
+/// What follows from a request that failed.
+pub struct Failure {
+    pub news: News,
+    /// What Home changed while the request was under way, if the light won't get it anymore.
+    /// The bridge never tried to send it, so nothing else tells that it is lost.
+    pub dropped: Option<LightChange>,
+}
+
 /// Marks a point in the sequence of changes made in Home.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Revision(u64);
@@ -157,10 +165,11 @@ impl Agreement {
 
     /// The light gets one more chance. After that it is unreachable and the change is
     /// dropped: a light that comes back hours later must not jump to an old wish.
-    pub fn write_failed(&mut self, now: Instant) -> News {
-        self.wanted = self.sent.followed_by(self.wanted);
+    pub fn write_failed(&mut self, now: Instant) -> Failure {
+        let unsent = self.wanted;
+        self.wanted = self.sent.followed_by(unsent);
         self.write_at.get_or_insert(now + RETRY_DELAY);
-        self.failed(now)
+        self.failed(unsent, now)
     }
 
     /// The light's own state wins over what Home shows, unless Home changed something
@@ -186,8 +195,8 @@ impl Agreement {
         news
     }
 
-    pub fn read_failed(&mut self, now: Instant) -> News {
-        self.failed(now)
+    pub fn read_failed(&mut self, now: Instant) -> Failure {
+        self.failed(self.wanted, now)
     }
 
     fn answered(&mut self) -> News {
@@ -199,19 +208,25 @@ impl Agreement {
         vec![Aspect::Reachability]
     }
 
-    fn failed(&mut self, now: Instant) -> News {
+    fn failed(&mut self, unsent: LightChange, now: Instant) -> Failure {
         self.read_at = now + self.read_interval;
         self.failures += 1;
         if self.failures < FAILURES_UNTIL_UNREACHABLE {
-            return News::new();
+            return Failure {
+                news: News::new(),
+                dropped: None,
+            };
         }
         self.wanted = LightChange::default();
         self.write_at = None;
         self.reachability = Reachability::Unreachable;
-        if self.failures > FAILURES_UNTIL_UNREACHABLE {
-            return News::new();
-        }
-        vec![Aspect::Reachability]
+        let news = if self.failures == FAILURES_UNTIL_UNREACHABLE {
+            vec![Aspect::Reachability]
+        } else {
+            News::new()
+        };
+        let dropped = (unsent != LightChange::default()).then_some(unsent);
+        Failure { news, dropped }
     }
 }
 
@@ -381,14 +396,14 @@ mod tests {
         let first = now + GATHER;
         assert_eq!(agreement.next_job(first), Next::Do(Job::Write(off())));
 
-        assert_eq!(agreement.write_failed(first), []);
+        assert_eq!(agreement.write_failed(first).news, []);
         assert_eq!(agreement.reachability(), Reachability::Reachable);
         assert_eq!(agreement.next_job(first), Next::Wait(RETRY_DELAY));
         let second = first + RETRY_DELAY;
         assert_eq!(agreement.next_job(second), Next::Do(Job::Write(off())));
 
         let unreachable = [Aspect::Reachability];
-        assert_eq!(agreement.write_failed(second), unreachable);
+        assert_eq!(agreement.write_failed(second).news, unreachable);
         assert_eq!(agreement.reachability(), Reachability::Unreachable);
         assert_eq!(agreement.next_job(second), Next::Wait(READ_INTERVAL));
 
@@ -413,7 +428,7 @@ mod tests {
 
         agreement.written();
 
-        assert_eq!(agreement.read_failed(now), []);
+        assert_eq!(agreement.read_failed(now).news, []);
         assert_eq!(agreement.reachability(), Reachability::Reachable);
     }
 
@@ -440,14 +455,14 @@ mod tests {
         let mut agreement = agreed_on(light, now);
 
         for _ in 0..3 {
-            assert_eq!(agreement.read_failed(now), []);
+            assert_eq!(agreement.read_failed(now).news, []);
             assert_eq!(agreement.next_job(now), Next::Wait(READ_INTERVAL));
             assert_eq!(agreement.read(Revision(0), light, now), []);
         }
-        assert_eq!(agreement.read_failed(now), []);
-        assert_eq!(agreement.read_failed(now), [Aspect::Reachability]);
+        assert_eq!(agreement.read_failed(now).news, []);
+        assert_eq!(agreement.read_failed(now).news, [Aspect::Reachability]);
         assert_eq!(agreement.reachability(), Reachability::Unreachable);
-        assert_eq!(agreement.read_failed(now), [], "Home already knows");
+        assert_eq!(agreement.read_failed(now).news, [], "Home already knows");
     }
 
     #[test]
@@ -542,11 +557,11 @@ mod tests {
                         self.light = change.applied_to(self.light);
                         self.agreement.written()
                     }
-                    Next::Do(Job::Write(_)) => self.agreement.write_failed(self.now),
+                    Next::Do(Job::Write(_)) => self.agreement.write_failed(self.now).news,
                     Next::Do(Job::Read(revision)) if self.in_reach => {
                         self.agreement.read(revision, self.light, self.now)
                     }
-                    Next::Do(Job::Read(_)) => self.agreement.read_failed(self.now),
+                    Next::Do(Job::Read(_)) => self.agreement.read_failed(self.now).news,
                 };
                 self.tell_home(news);
             }

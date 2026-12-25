@@ -7,6 +7,11 @@ use std::path::{Path, PathBuf};
 const PRODUCTION_LIMIT: usize = 800;
 const TEST_LIMIT: usize = 1500;
 
+const PRODUCTION_ADVICE: &str = "Split it by feature or responsibility. Don't just move lines \
+                                 into a file such as helpers2.";
+const TEST_ADVICE: &str = "If it covers several features, split it by feature. If it covers only \
+                           one, don't split it, raise `TEST_LIMIT` in tests/file_size.rs.";
+
 #[test]
 fn no_source_file_is_too_long() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -19,12 +24,7 @@ fn no_source_file_is_too_long() {
         })
         .collect();
 
-    assert!(
-        too_long.is_empty(),
-        "Split these files by feature or responsibility. Don't just move lines into a file \
-         such as helpers2:\n{}",
-        too_long.join("\n")
-    );
+    assert!(too_long.is_empty(), "{}", too_long.join("\n"));
 }
 
 #[test]
@@ -34,11 +34,14 @@ fn production_and_test_files_have_their_own_limits() {
     assert_eq!(excess(Path::new("src/main.rs"), &lines(800)), None);
     assert_eq!(
         excess(Path::new("src/main.rs"), &lines(801)).unwrap(),
-        "src/main.rs has 801 lines, 800 are allowed"
+        format!("src/main.rs has 801 lines, 800 are allowed. {PRODUCTION_ADVICE}")
     );
     for test in ["tests/support/home.rs", "src/sync/tests.rs"] {
         assert_eq!(excess(Path::new(test), &lines(1500)), None);
-        assert!(excess(Path::new(test), &lines(1501)).is_some());
+        assert_eq!(
+            excess(Path::new(test), &lines(1501)).unwrap(),
+            format!("{test} has 1501 lines, 1500 are allowed. {TEST_ADVICE}")
+        );
     }
 }
 
@@ -68,15 +71,19 @@ fn files_in(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// What is wrong with the length of the file, if anything.
+/// What is wrong with the length of the file and how to fix it, if anything.
 fn excess(file: &Path, source: &str) -> Option<String> {
-    let (lines, limit) = if file.starts_with("tests") || file.ends_with("tests.rs") {
-        (source.lines().count(), TEST_LIMIT)
+    let (lines, limit, advice) = if file.starts_with("tests") || file.ends_with("tests.rs") {
+        (source.lines().count(), TEST_LIMIT, TEST_ADVICE)
     } else {
-        (production_lines(source), PRODUCTION_LIMIT)
+        (
+            production_lines(source),
+            PRODUCTION_LIMIT,
+            PRODUCTION_ADVICE,
+        )
     };
     let file = file.display();
-    (lines > limit).then(|| format!("{file} has {lines} lines, {limit} are allowed"))
+    (lines > limit).then(|| format!("{file} has {lines} lines, {limit} are allowed. {advice}"))
 }
 
 /// The lines before the unit tests. Clippy makes sure that nothing follows them.

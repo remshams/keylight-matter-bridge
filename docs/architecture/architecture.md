@@ -141,7 +141,9 @@ Unit and property tests sit next to the code they test. `tests/bridge.rs` runs t
 compiled bridge between fake lights and a Matter controller, all in Rust
 ([ADR 0007](adr/0007-write-all-tests-in-rust.md)). Every change passes rustfmt, Clippy,
 the tests, cargo-machete, coverage with a CRAP threshold and mutation testing on the
-changed code ([ADR 0004](adr/0004-quality-gates.md)); CI runs the same gates.
+changed code ([ADR 0004](adr/0004-quality-gates.md)); CI runs the same gates. Clippy also rejects
+fixed waits without a reason (`clippy.toml`), and `tests/file_size.rs` limits the length
+of source files.
 
 ## Decisions
 

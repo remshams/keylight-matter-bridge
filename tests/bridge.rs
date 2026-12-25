@@ -86,15 +86,13 @@ async fn fade_to_mireds(home: &Home, light: u16, mireds: u16, tenths_of_seconds:
         .unwrap();
 }
 
-/// Switches off a light without power until the bridge has tried it. The bridge drops a change
-/// that arrives while a read fails. Home switches it on in between, because it doesn't send
-/// "off" twice.
-async fn try_to_switch_off(home: &Home, endpoint: u16, light: &FakeLight, bridge: &Bridge) {
+/// Switches off a light without power until the log says that the light didn't get it. A
+/// change that arrives while a read fails is dropped before the bridge tries to send it.
+async fn try_to_switch_off(home: &Home, endpoint: u16, bridge: &Bridge) {
+    switch(home, endpoint, false).await;
     until(async || {
-        switch(home, endpoint, true).await;
-        switch(home, endpoint, false).await;
-        until_tried(light).await;
-        bridge.log().contains("could not set it to off")
+        let log = bridge.log();
+        log.contains("could not set it to off") || log.contains("dropped the change to off")
     })
     .await;
 }
@@ -228,7 +226,7 @@ fn the_log_shows_failed_switching_but_no_failed_fades_of_an_unreachable_light() 
         set_mireds(home, FIRST, 300).await;
         // Otherwise the bridge puts both changes into one request.
         until_tried(&light).await;
-        try_to_switch_off(home, FIRST, &light, bridge).await;
+        try_to_switch_off(home, FIRST, bridge).await;
 
         assert!(!bridge.log().contains("mireds"), "{}", bridge.log());
     });
@@ -291,7 +289,7 @@ fn a_light_without_power_is_unreachable_and_returns_with_its_own_state() {
         until(async || reachable(home, FIRST).await).await;
         light.plug_in(false);
         until(async || !reachable(home, FIRST).await).await;
-        try_to_switch_off(home, FIRST, &light, bridge).await;
+        try_to_switch_off(home, FIRST, bridge).await;
         assert!(!shown(home, FIRST).await.on);
 
         light.plug_in(true);

@@ -67,6 +67,7 @@ pub fn pair(bridge: &mut Bridge, test: impl AsyncFnOnce(&Home, &mut Bridge)) {
         test(&Home { matter, fabric }, bridge).await;
     };
     let too_late = async {
+        #[expect(clippy::disallowed_methods, reason = "the deadline of the whole test")]
         Timer::after(PATIENCE).await;
         panic!("the bridge did not do what the test waits for");
     };
@@ -79,6 +80,7 @@ pub async fn eventually<T>(mut attempt: impl AsyncFnMut() -> Option<T>) -> T {
         if let Some(result) = attempt().await {
             return result;
         }
+        #[expect(clippy::disallowed_methods, reason = "the pause between two attempts")]
         Timer::after(Duration::from_millis(20)).await;
     }
 }

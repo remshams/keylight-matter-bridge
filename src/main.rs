@@ -131,6 +131,7 @@ fn follow_moves(
     interval: Duration,
 ) {
     loop {
+        #[expect(clippy::disallowed_methods, reason = "the pause between two scans")]
         thread::sleep(interval);
         for sighting in scan(known) {
             match sighting {

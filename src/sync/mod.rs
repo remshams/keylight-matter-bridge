@@ -274,6 +274,10 @@ mod tests {
         let home = sync.clone();
         let started = Instant::now();
         std::thread::spawn(move || {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "fixed-wait: nothing shows that the other thread waits for work"
+            )]
             std::thread::sleep(Duration::from_millis(50));
             home.change_from_home(Power::Off.into());
         });
@@ -291,6 +295,10 @@ mod tests {
 
         let home = sync.clone();
         std::thread::spawn(move || {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "fixed-wait: nothing shows that the other thread waits for work"
+            )]
             std::thread::sleep(Duration::from_millis(50));
             home.identify();
         });

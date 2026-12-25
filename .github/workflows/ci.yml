@@ -31,6 +31,12 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: shellcheck deploy/*.sh
+      - name: Check the length of AGENTS.md
+        run: |
+          test "$(wc -w < AGENTS.md)" -lt 500 || {
+            echo "::error file=AGENTS.md::Every agent session loads AGENTS.md, so it must stay under 500 words. Put the rule into a check whose message names the fix, move details to docs/agents/, or remove lines that agents don't need."
+            exit 1
+          }
 
   test:
     name: Test (${{ matrix.arch }})

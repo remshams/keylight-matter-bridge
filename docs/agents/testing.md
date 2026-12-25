@@ -8,6 +8,7 @@ Run the checks that CI runs. Replace `origin/main` if the PR targets another bra
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 shellcheck deploy/*.sh # when a deploy script changed
+test "$(wc -w < AGENTS.md)" -lt 500 # when AGENTS.md changed
 cargo test
 cargo machete
 cargo llvm-cov --lcov --output-path lcov.info
@@ -19,7 +20,7 @@ cargo mutants --in-diff mutants.diff
 - The last two commands test the mutants in committed changes. Keep the prefix flags: with git's `diff.mnemonicPrefix` or `diff.noprefix` set, `cargo mutants` otherwise finds no mutants and passes.
 - Missed and timed-out mutants count as failures. Report every failure you can't resolve.
 - CI runs all mutants on `main`, so a full `cargo mutants` run is optional.
-- A change that touches no code, tests, scripts or build files needs none of these checks.
+- A change that touches no code, tests, scripts or build files needs none of these checks, except the word limit for `AGENTS.md`.
 - In a new clone, run `git config core.hooksPath .githooks` once. The hook rejects unformatted code.
 
 ## Tools

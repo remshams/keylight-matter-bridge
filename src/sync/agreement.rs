@@ -117,21 +117,23 @@ impl Agreement {
     }
 
     /// Home changed something. Before the light has answered for the first time there is
-    /// nothing to change, and Home learns the light's state when it does.
+    /// nothing to change, and Home learns the light's state when it does. Returns the change
+    /// if it is dropped for that reason.
     ///
     /// While a color or the brightness fades, the same value arrives again and again, so
     /// those repetitions are left out.
-    pub fn change_from_home(&mut self, change: LightChange, now: Instant) {
+    pub fn change_from_home(&mut self, change: LightChange, now: Instant) -> Option<LightChange> {
         let Some(home) = &mut self.home else {
-            return;
+            return Some(change);
         };
         let before = std::mem::replace(home, change.applied_to(*home));
         if *home == before && change.power.is_none() {
-            return;
+            return None;
         }
         self.wanted = self.wanted.followed_by(change);
         self.revision.0 += 1;
         self.write_at.get_or_insert(now + GATHER);
+        None
     }
 
     pub fn identify(&mut self) {

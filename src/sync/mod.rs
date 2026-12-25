@@ -66,7 +66,8 @@ impl LightSync {
     }
 
     pub fn change_from_home(&self, change: LightChange) {
-        self.agreement().change_from_home(change, Instant::now());
+        let dropped = self.agreement().change_from_home(change, Instant::now());
+        self.log_dropped(dropped, &"it has not answered yet");
         self.shared.work.notify_one();
     }
 
@@ -157,11 +158,11 @@ impl LightSync {
         }
     }
 
-    fn log_dropped(&self, dropped: Option<LightChange>, error: &impl Display) {
+    fn log_dropped(&self, dropped: Option<LightChange>, reason: &impl Display) {
         if let Some(change) = dropped {
             let level = change.power.map_or(FADING, |_| Level::Warn);
             let name = &self.shared.name;
-            log!(level, "{name}: dropped the change to {change}: {error}");
+            log!(level, "{name}: dropped the change to {change}: {reason}");
         }
     }
 
@@ -261,7 +262,7 @@ mod tests {
         static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     }
 
-    /// Keeps the log of each test apart, because every test has a thread of its own.
+    /// Keeps the logs of tests that run at the same time apart.
     struct TestLog;
 
     impl Log for TestLog {
@@ -283,11 +284,15 @@ mod tests {
         let sync = LightSync::new("Desk", READ_INTERVAL);
         sync.do_next_job(&light);
         light.in_reach.set(false);
+        start_log();
+        (light, sync)
+    }
+
+    fn start_log() {
         // Another test may have set the same logger already.
         let _ = log::set_logger(&TestLog);
         log::set_max_level(LevelFilter::Debug);
         LOG.take();
-        (light, sync)
     }
 
     fn has_changed(sync: &LightSync, aspect: Aspect) -> bool {
@@ -432,6 +437,19 @@ mod tests {
                 "WARN Desk: dropped the change to off: out of reach",
                 "INFO Desk: does not answer",
             ]
+        );
+    }
+
+    #[test]
+    fn a_change_dropped_before_the_first_answer_is_logged() {
+        let sync = LightSync::new("Desk", READ_INTERVAL);
+        start_log();
+
+        sync.change_from_home(Power::Off.into());
+
+        assert_eq!(
+            LOG.take(),
+            ["WARN Desk: dropped the change to off: it has not answered yet"]
         );
     }
 

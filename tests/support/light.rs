@@ -22,6 +22,7 @@ struct Inner {
     state: Value,
     plugged_in: bool,
     writes: Vec<Value>,
+    unanswered: usize,
     blinks: usize,
 }
 
@@ -39,6 +40,7 @@ impl FakeLight {
                 state: state(1, 40, 200),
                 plugged_in: true,
                 writes: Vec::new(),
+                unanswered: 0,
                 blinks: 0,
             })),
         };
@@ -85,6 +87,11 @@ impl FakeLight {
         std::mem::take(&mut self.inner.lock().unwrap().writes)
     }
 
+    /// How many requests of the bridge got no answer.
+    pub fn unanswered(&self) -> usize {
+        self.inner.lock().unwrap().unanswered
+    }
+
     pub fn blinks(&self) -> usize {
         self.inner.lock().unwrap().blinks
     }
@@ -118,6 +125,7 @@ fn answer(mut connection: TcpStream, inner: &Mutex<Inner>) -> std::io::Result<()
 
     let mut light = inner.lock().unwrap();
     if !light.plugged_in || light.address != connection.local_addr()? {
+        light.unanswered += 1;
         return Ok(());
     }
     match request.split(' ').take(2).collect::<Vec<_>>()[..] {

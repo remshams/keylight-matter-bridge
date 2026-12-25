@@ -1,0 +1,11 @@
+# A test that waits a fixed time is slow, and it can pass or fail by chance. Clippy can't tell
+# a wait in a test from one in the program, so both need a reason.
+[[disallowed-methods]]
+path = "std::thread::sleep"
+reason = """tests wait for an event, for example with `until`. If only a fixed time works, say why: \
+`#[expect(clippy::disallowed_methods, reason = "fixed-wait: ...")]`"""
+
+[[disallowed-methods]]
+path = "async_io::Timer::after"
+reason = """tests wait for an event, for example with `until`. If only a fixed time works, say why: \
+`#[expect(clippy::disallowed_methods, reason = "fixed-wait: ...")]`"""
